@@ -5,6 +5,9 @@ A quiz game for TikTok LIVE. Viewers comment **1, 2, 3 or 4** and their characte
 ## Run it (Windows or Mac)
 
 1. Install [Node.js](https://nodejs.org) version 20 or newer.
+
+Then double-click `start-windows.bat` (Windows) or `start-mac.command` (Mac). The game opens in your browser. Or do it by hand:
+
 2. Open a terminal in this `live-quiz` folder and run `npm install` (only the first time).
 3. Run `npm start`.
 4. Open http://localhost:3000 in Chrome.
