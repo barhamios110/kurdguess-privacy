@@ -1,3 +1,4 @@
+import { SHOP, lots, spokes } from '../public/map.js';
 // Computer players who lead the job, for the tests.
 import { createNav, feet, unstick, leaveBed } from '../public/helper.js';
 import { rotate } from '../public/sim.js';
@@ -44,17 +45,22 @@ export function createLeader(sim, plan) {
     return free(boss, a);
   };
 }
-/** Drives in the right lane, slows for turns and for what is on the road. speed: the most it dares. */
-export function createDriver(d, speed = 10, reckless = false) {
+/** Drives from the workshop to an address, or home again, and slows for turns and for what is on the road. speed: the most it dares. */
+export function createDriver(d, id, home, speed = 10, reckless = false) {
+  const lot = lots[id], l = spokes[lot.place], dir = home ? -1 : 1, lane = home ? -2.1 : 2.1, square = [[24, -12], [8, -21], [-20, -4], [-24, 12], [-2, 24], [24, 14]][lot.place], ways = [], S = SHOP.spot; let step = 0, back = 0, still = 0;
+  if (home) { for (let s = lot.s - 8; s > 4; s -= 4) ways.push(s); ways.push([...square]); if (lot.place === 1) ways.push([7, -3]); if (lot.place === 5) ways.push([4, 2]); ways.push([S.x, S.z]); }
+  else { if (lot.place === 1) ways.push([6, -2]); ways.push([...square]); for (let s = 4; s < lot.s - 6; s += 4) ways.push(s); ways.push([lot.spot.x, lot.spot.z]); }
   return () => {
-    const { truck: t, road } = d, fallen = d.items.find(i => i.ground && i.far < 60);
-    if (fallen && !reckless) return t.v > .4 ? { z: 1, x: 0 } : fallen.far < 8 ? { hold: false } : { z: 1, ...lane(-9) };
-    const next = [6, 14, 22, 30].map(q => road.at(t.s + q)), bend = Math.max(...next.map((p, i) => abs(p.a - road.at(t.s).a) / (6 + i * 8)));
-    let want = reckless ? speed : Math.min(speed, Math.sqrt(3 / Math.max(bend, .001))), off = 2.1, horn = false;
-    for (const o of reckless ? [] : d.things) { const gap = o.s - t.s; if (gap < -3 || gap > 26) continue;
-      if (o.kind === 'bump') want = Math.min(want, 4 + Math.max(0, gap - 6) * .4); if (o.kind === 'parked') { off = gap > -3 ? .2 : 2.1; want = Math.min(want, 6); if (d.things.some(c => c.kind === 'oncoming' && c.v > 2 && c.s - t.s > 0 && c.s - t.s < 45)) want = Math.min(want, Math.max(0, gap - 9)); }
-      if (o.kind === 'sheep' && abs(o.off) < 5 && gap > 1) { want = Math.min(want, Math.max(0, gap - 7)); horn = gap < 22 && (d.time * 60 | 0) % 50 === 0; } if (o.kind === 'hole' && abs(abs(o.off - 2.1) - .85) < .9) want = Math.min(want, 5.5); }
-    return { ...lane(9 + t.v * .5, off), z: t.v < want ? -1 : t.v > want + 1 ? .7 : 0, horn };
-    function lane(ahead, o = 2.1) { const p = road.at(t.s + ahead, o), to = atan2(-(p.z - t.z), p.x - t.x), e = atan2(sin(t.a - to), cos(t.a - to)); return { x: Math.max(-1, Math.min(1, e * 3.2)) }; }
+    const { truck: t } = d, fallen = d.items.find(i => i.ground && i.far < 60);
+    if (fallen && !reckless) { if (t.v > .4) return { z: 1 }; if (fallen.far < 9) return {}; const [u, v] = [(fallen.ground.x - t.x) * cos(t.a) - (fallen.ground.z - t.z) * sin(t.a), (fallen.ground.x - t.x) * sin(t.a) + (fallen.ground.z - t.z) * cos(t.a)]; return { z: t.v < -4 ? 0 : 1, x: u < 0 ? -Math.max(-1, Math.min(1, v / 8)) : 0 }; }
+    let off = lane, want = speed, horn = false;
+    for (const o of reckless ? [] : d.things) { const u = (o.x - t.x) * cos(t.a) - (o.z - t.z) * sin(t.a), v = (o.x - t.x) * sin(t.a) + (o.z - t.z) * cos(t.a); if (u < -3 || u > 24 || abs(v) > 7) continue;
+      if (o.kind === 'bump') want = Math.min(want, 4 + Math.max(0, u - 6) * .4); if (o.kind === 'parked' && o.line === l.id && o.off * lane > 0) { off = lane * .05; want = Math.min(want, 6); }
+      if (o.kind === 'sheep' && abs(o.off) < 5) { want = Math.min(want, Math.max(0, u - 7)); horn = (d.time * 60 | 0) % 50 === 0; } if (o.kind === 'hole' && abs(v) < 2) want = Math.min(want, 5.5); if (o.kind === 'car' && u > 0 && abs(v) < 2.6 && u < 14) want = Math.min(want, Math.max(0, u - 7)); }
+    const at = i => { const w = ways[Math.min(i, ways.length - 1)]; return Array.isArray(w) ? w : (q => [q.x, q.z])(l.at(w, off)); }, last = step >= ways.length - 1;
+    while (step < ways.length - 1 && hypot(at(step)[0] - t.x, at(step)[1] - t.z) < (Array.isArray(ways[step]) ? 5 : 6 + abs(t.v) * .3)) step++;
+    const [x, z] = at(step), e = atan2(sin(t.a - atan2(-(z - t.z), x - t.x)), cos(t.a - atan2(-(z - t.z), x - t.x))), far = hypot(x - t.x, z - t.z);
+    if (step >= ways.length - 1) want = Math.min(want, far * .8 - .6); want = Math.min(want, 2.6 + Math.max(0, 1 - abs(e) / .7) * 14); still = abs(t.v) < .4 && want > 1 ? still + 1 : 0; if (still > 90) { back = 70; still = 0; } if (back-- > 0) return { z: 1, x: -Math.sign(e) };
+    if (abs(e) > 1.9 && far < 9) return { z: t.v < -3 ? 0 : 1, x: -Math.sign(e) }; return { x: Math.max(-1, Math.min(1, e * 2.6)), z: t.v < want ? -1 : t.v > want + 1 ? .7 : 0, horn };
   };
 }

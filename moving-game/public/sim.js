@@ -41,6 +41,8 @@ export function createSim(R, L, perks = {}) {
     byCollider.set(collider.handle, it); setSolid(it, true); return it;
   });
   /** A carried item passes through the movers, a loose one does not. */
+  /** What is delivered in the workshop stays where it is until somebody grabs it: nobody pushes a piano away by walking into it. */
+  function stay(it, on) { if (it.stays === on || !on && !it.stays) return; it.stays = on; it.body.setEnabledTranslations(!on, true, !on, true); it.body.lockRotations(on, true); }
   function setSolid(it, yes) { it.collider.setCollisionGroups(groups(ITEM, SOLID | FENCE | ITEM | (yes ? PLAYER : 0))); }
 
   const players = L.starts.map(([x, y, z], n) => {
@@ -93,7 +95,7 @@ export function createSim(R, L, perks = {}) {
   }
   function grab(p) {
     const f = findGrip(p); if (!f) return say('miss', { n: p.n });
-    p.item = f.it; p.grip = f.grip; p.wait = .5; p.lift = p.held = 0; f.it.holders.push(p); f.it.loaded = f.it.told = false; setSolid(f.it, false); f.it.body.wakeUp();
+    p.item = f.it; p.grip = f.grip; p.wait = .5; p.lift = p.held = 0; f.it.holders.push(p); f.it.loaded = f.it.told = false; stay(f.it, false); setSolid(f.it, false); f.it.body.wakeUp();
     say('grab', { n: p.n, item: f.it });
   }
   function release(p, why) {
@@ -204,9 +206,12 @@ export function createSim(R, L, perks = {}) {
       const c = it.body.translation(), v = it.body.linvel();
       if (c.y < -4) { it.body.setTranslation({ x: it.home[0], y: it.home[1] + .5, z: it.home[2] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
       if (it.freeAt != null && !it.holders.length) { const clear = players.every(p => { const t = p.body.translation(); return hypot(t.x - c.x, t.z - c.z) > .5 + max(it.half[0], it.half[2]) || abs(t.y - c.y) > 1.6; }); if (clear || time - it.freeAt > .35) { setSolid(it, true); it.freeAt = null; } }
+      // on the roof of the pickup nobody can reach it: it rolls back down into the back
+      it.roof = !it.holders.length && c.x > 15.2 && c.x < 18.4 && c.y > 1.5 && hypot(v.x, v.y, v.z) < .3 ? (it.roof || 0) + STEP : 0;
+      if (it.roof > .8) { it.roof = 0; it.body.setLinvel({ x: -3.2, y: 2.6, z: (.5 - c.z) * 1.5 }, true); }
       const was = it.loaded, b = L.goal;
       const lying = !it.holders.length && c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y > b.y && hypot(v.x, v.y, v.z) < .5;
-      it.still = lying ? (it.still || 0) + STEP : 0; it.loaded = it.still > .4 || !!it.done; if (L.fix && it.loaded && it.health === 100) it.done = true;   // repaired is repaired, even if somebody bumps into it
+      it.still = lying ? (it.still || 0) + STEP : 0; it.loaded = it.still > .4 || !!it.done; if (L.fix) stay(it, it.loaded && !it.holders.length); if (L.fix && it.loaded && it.health === 100) it.done = true;   // repaired is repaired, even if somebody bumps into it
       if (it.loaded && !was && !it.told) { it.told = true; say('loaded', { item: it }); }
     }
     if (running && items.every(i => i.loaded && (!L.fix || i.health === 100))) { running = false; say('win', { time }); }

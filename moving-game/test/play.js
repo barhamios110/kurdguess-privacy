@@ -4,7 +4,8 @@ import { createSim } from '../public/sim.js';
 import { createHelper, feet } from '../public/helper.js';
 import { house, workshop } from '../public/level.js';
 import { JOBS, bill } from '../public/jobs.js';
-import { createDrive, ropeMan } from '../public/drive.js';
+import { createTown, ropeMan } from '../public/town.js';
+import { SHOP, lots } from '../public/map.js';
 import { createLeader, createDriver } from './leader.js';
 let ready;
 const say = (sim, e) => console.log(sim.time.toFixed(1), e.type, e.item?.id ?? '', e.n ?? '', e.harm?.toFixed(1) ?? '', e.kick?.toFixed(1) ?? '');
@@ -18,12 +19,12 @@ export async function carry(level, { seconds = 300, log = false, plan, perks } =
   }
   return { sim, seen, won: !sim.running, time: sim.time };
 }
-export async function drive(job, load, { speed = 10, log = false, perks, rope = true, reckless = false, seconds = 240 } = {}) {
+export async function drive(job, load, { speed = 10, log = false, perks, rope = true, reckless = false, seconds = 240, home = true } = {}) {
   await (ready ??= R.init());
-  const d = createDrive(R, job, load, perks), go = createDriver(d, speed, reckless), seen = [];
-  for (let n = 0; n < seconds * 60 && d.running; n++) { for (const e of d.step({ ...go(), hold: rope && ropeMan(d) })) { seen.push(e.type); if (log && e.type !== 'hit') console.log(d.time.toFixed(1), e.type, e.item?.id ?? '', 'v', d.truck.v.toFixed(1), 's', d.truck.s.toFixed(0)); }
-    if (log && n % 300 === 0) console.log('  t', d.time.toFixed(0), 's', d.truck.s.toFixed(0), 'off', d.truck.off.toFixed(1), 'v', d.truck.v.toFixed(1)); }
-  return { d, seen, won: !d.running, time: d.time };
+  const d = createTown(R, { at: home ? job.id : 'shop', load, perks, alone: true }), go = createDriver(d, job.id, home, speed, reckless), seen = []; let won = false; d.goal = home ? SHOP.spot : lots[job.id].spot;
+  for (let n = 0; n < seconds * 60 && !won; n++) { for (const e of d.step([go(), { hold: rope && ropeMan(d) }])) { seen.push(e.type); if (e.type === 'arrived') won = true; if (log && e.type !== 'hit') console.log(d.time.toFixed(1), e.type, e.item?.id ?? '', 'v', d.truck.v.toFixed(1)); }
+    if (log && n % 120 === 0) console.log('  t', d.time.toFixed(0), d.truck.x.toFixed(0), d.truck.z.toFixed(0), 'v', d.truck.v.toFixed(1), d.truck.off ? 'grass' : ''); }
+  return { d, seen, won, time: d.time };
 }
 const sum = r => `${r.won ? 'ok  ' : 'FAIL'} ${r.time.toFixed(0)}s ${(r.sim ?? r.d).items.map(i => i.id + ' ' + i.health.toFixed(0) + (r.sim && !i.loaded ? '!' : r.d && !i.body ? ' LOST' : '')).join(', ')}  tumbles ${r.seen.filter(x => x === 'tumble').length} fell ${r.seen.filter(x => x === 'fell').length}`;
 export async function whole(job, o = {}) {
