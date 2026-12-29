@@ -9,7 +9,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public'), PORT = Number(process.env.PORT) || 3100, HOST = process.env.HOST || '127.0.0.1', WAIT = Number(process.env.WAIT) || 15000;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' }, pack = promisify(zlib.gzip), files = new Map();
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.json': 'application/manifest+json; charset=utf-8', '.png': 'image/png' }, pack = promisify(zlib.gzip), files = new Map();
 /** A file, packed once and kept, until it changes on the disk. */
 async function load(file) {
   const s = await stat(file).catch(() => null); if (!s?.isFile()) return null; const old = files.get(file); if (old && old.at === s.mtimeMs) return old;

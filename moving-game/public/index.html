@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Wara Wara</title>
 <meta name="claude:search" content="A funny 3D moving company game in an open town. Drive the pickup wherever you like, get out and walk, answer the phone when customers call, carry sofas, pianos and goats out of 30 homes in six districts, bring the loose load to the workshop, repair it and get paid. Football, ramps, gold coins. Alone with a helper, two on one keyboard, or with a friend by code. Kurdish characters.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#c8452f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Wara Wara"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 @font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-arabic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
 @font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-latin-wght-normal.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2605-2606}
@@ -90,6 +92,10 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
 #touch{display:none}.touch #touch{display:block}.touch #keys{display:none}#stick{position:absolute;left:18px;bottom:18px;width:136px;height:136px;border-radius:50%;background:#2c140855;border:3px solid #fff6e2b0;pointer-events:auto;touch-action:none}#stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#fff6e2}#pads{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:78px 78px;gap:10px;direction:rtl}#pads button{min-height:0;height:70px;padding:0 4px;font-size:15px;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;background:#2c1408c0;box-shadow:none;border:3px solid #fff6e2b0}#pads button:first-child{background:#c8452fe0}#pads .on{background:#e0a020}
 .touch #side{bottom:auto;top:62px}.touch #map{position:fixed;left:14px;top:106px;width:92px;height:92px}.touch #same{display:none}#choose .row{position:sticky;bottom:-16px;background:#fff6e2;padding:8px 0;margin-bottom:-12px;z-index:1}.touch #ringing{top:56px;transform:none;animation:none;left:50%;margin-left:-160px}.touch #done{top:auto;bottom:190px}html,body{overscroll-behavior:none}
 @media(max-width:560px){.touch #side{top:158px}.touch #map{top:158px}.touch #ringing{top:150px}#choose{top:auto;bottom:8px;transform:none;max-height:62dvh}.body small{display:none}.body b{font-size:17px}#level{display:none}}@media(max-height:560px){.body small{min-height:0}.wear{margin-top:8px}#choose .row{margin-top:10px}#bodies{margin-top:8px}}
+#door{z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 20px);overflow:auto;text-align:center}
+#door>img{width:92px;height:92px;border-radius:22px;box-shadow:0 4px 0 #cbb27c}#door h2{margin-top:10px;font-size:26px}#door .ku{color:#2a6aa6;font-weight:800;margin:4px 0 0}#door ol{text-align:start;margin:14px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;gap:8px}#door li{counter-increment:n;background:#f3e4bf;border-radius:13px;padding:9px 12px 9px 48px;position:relative;font-weight:700}#door li::before{content:counter(n);position:absolute;left:11px;top:10px;width:26px;height:26px;border-radius:50%;background:#c8452f;color:#fff;text-align:center;font-weight:900}#door li span{display:block;direction:rtl;color:#2a6aa6}#door svg{width:22px;height:22px;vertical-align:-5px;color:#2a6aa6}
+#install,.big{display:block;width:100%;margin-top:16px;min-height:58px;font-size:20px}a.big{background:#c8452f;color:#fff;border-radius:13px;font-weight:800;text-decoration:none;line-height:58px;box-shadow:0 4px 0 #8a2717}#doorCode{background:#2a6aa6;color:#fff;border-radius:13px;padding:8px 12px;margin:14px 0 0;font-weight:700}#doorCode b{letter-spacing:.12em;font-size:20px}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}#hud{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.touch #map{left:calc(14px + env(safe-area-inset-left))}#home,#friends,#settings,#pause,#waiting,#calls,#perks,#choose{left:max(18px,3vw,calc(env(safe-area-inset-left) + 8px))}
 </style>
 </head>
 <body>
@@ -106,6 +112,16 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
      <div id="touch"><div id="stick" aria-label="Move"><i></i></div><div id="pads"><button data-key="KeyE">Grab</button><button data-key="KeyR">Up</button><button data-key="KeyF">Down</button><button data-key="Space">Jump</button></div></div>
     <div id="side"><div id="nitro" hidden><span>Turbo</span><span><b id="speed">0</b> <small>km/h</small></span><i><u id="gas"></u></i></div><div id="rope" hidden>Ropes<i><u id="power"></u></i></div><div id="goal" hidden><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 19-8-5-8 5z"/></svg><span id="goalText"></span></div><canvas id="map" width="336" height="336" aria-label="Map" hidden></canvas></div>
     <div id="keys"><div class="keys" id="p1"></div><div class="keys" id="p2"></div></div>
+  </section>
+  <section class="card" id="door" hidden>
+    <img src="icon-192.png" alt="" width="92" height="92">
+    <h2>Add Wara Wara to your home screen to play</h2><p class="ku" lang="ckb" dir="rtl">بۆ یاریکردن، وەرە وەرە بخە سەر شاشەی مۆبایلەکەت</p>
+    <div class="way" id="wayButton" hidden><button id="install">Add to home screen</button></div>
+    <div class="way" id="wayAndroid" hidden><ol><li>Press the browser menu ⋮<span lang="ckb">لیستی وێبگەڕەکە ⋮ دابگرە</span></li><li>Press “Install app” or “Add to Home screen”<span lang="ckb">«Install app» یان «Add to Home screen» هەڵبژێرە</span></li><li>Open Wara Wara from your home screen<span lang="ckb">یارییەکە لە شاشەی مۆبایلەکەتەوە بکەرەوە</span></li></ol></div>
+    <div class="way" id="wayApple" hidden><ol><li>Press Share <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span lang="ckb">دوگمەی Share دابگرە</span></li><li>Press “Add to Home Screen” <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span lang="ckb">«Add to Home Screen» هەڵبژێرە</span></li><li>Open Wara Wara from your home screen<span lang="ckb">یارییەکە لە شاشەی مۆبایلەکەتەوە بکەرەوە</span></li></ol></div>
+    <div class="way" id="wayInside" hidden><ol><li>First open this page in <b id="browserName"></b><span lang="ckb">سەرەتا ئەم پەڕەیە لە <b id="browserNameKu"></b> بکەرەوە</span></li></ol><a class="big" id="openChrome" hidden>Open in Chrome</a><button class="s big" id="copyLink">Copy the link</button></div>
+    <div class="way" id="wayDone" hidden><ol><li>Done! Open Wara Wara from your home screen<span lang="ckb">تەواو! یارییەکە لە شاشەی مۆبایلەکەتەوە بکەرەوە</span></li></ol></div>
+    <p id="doorCode" hidden>Your friend’s code: <b id="doorCodeText"></b><br>Type it in the app under “Play with friends”.</p>
   </section>
   <section class="card" id="home">
     <h1>Wara Wara<span lang="ckb" dir="rtl">وەرە وەرە!</span></h1>
@@ -172,6 +188,6 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
   </section>
   <div id="wipe" aria-hidden="true"><span></span></div>
 </main>
-<script type="module" src="main.js"></script>
+<script type="module" src="door.js"></script>
 </body>
 </html>

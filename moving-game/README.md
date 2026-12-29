@@ -41,6 +41,10 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 | Fat | Strongest, lifts fastest, holds the ropes longest | Gets tired early, then has to rest |
 | Slim | Fastest, jumps highest | Cannot raise things |
 
+## On a phone
+
+A phone plays from its home screen only. In a phone's browser `door.js` shows how to add the game (one button on Android, steps on iPhone, "open in Safari/Chrome" inside TikTok and Instagram). This needs HTTPS. Computers play in the browser. `sw.js` keeps the game on the phone, so solo play also opens without internet.
+
 ## The pickup
 
 `E` is the turbo and `R` the handbrake for drifting. Drifts and jumps bring money and fill the turbo. On a phone there is a stick and four buttons.
