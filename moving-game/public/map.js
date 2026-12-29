@@ -36,8 +36,8 @@ export const SHOP = { x: -6, z: -14, hx: 7.4, hz: 3.6, spot: { x: -6, z: -4.6, a
 /** Every customer has an address. spot: where the pickup stops. */
 export const lots = {}, houses = [], trees = [], extras = [];
 PLACES.forEach((p, i) => p.jobs.forEach((j, n) => {
-  const l = spokes[i], big = n === 4, side = n % 2 ? -1 : 1, s = big ? l.length : along(l, [168, 199, 231, 262][n]), q = l.at(s, big ? 0 : side * 7.2), e = ends[i], h = big ? { x: e.x + cos(e.a) * 21, z: e.z - sin(e.a) * 21 } : l.at(s, side * 17.5);
-  lots[j.id] = { id: j.id, place: i, n, s, side, big, x: h.x, z: h.z, a: big ? e.a + PI / 2 : l.at(s).a + (side > 0 ? 0 : PI), env: p.env, plan: p.plan, hx: big ? 6.4 : 5.2, hz: big ? 4.4 : 4, walls: j.walls, spot: { x: q.x, z: q.z, a: l.at(s).a + PI, r: 5 } };
+  const l = spokes[i], big = n === 4, side = n % 2 ? -1 : 1, s = big ? l.length : along(l, [168, 199, 231, 262, 0, 231, 199][n]), q = l.at(s, big ? 0 : side * 7.2), e = ends[i], h = big ? { x: e.x + cos(e.a) * 21, z: e.z - sin(e.a) * 21 } : l.at(s, side * 17.5);
+  lots[j.id] = { id: j.id, place: i, n, s, side, big, x: h.x, z: h.z, a: big ? e.a + PI / 2 : l.at(s).a + (side > 0 ? 0 : PI), env: p.env, plan: j.plan, hx: big ? 6.4 : 5.2, hz: big ? 4.4 : 4, walls: j.walls, spot: { x: q.x, z: q.z, a: l.at(s).a + PI, r: 5 } };
 }));
 /** Wooden ramps beside the ring road, with room to take off and land. */
 export const ramps = spokes.map((l, i) => { const t = angle(i) + PI / 6, dir = i % 2 ? 1 : -1; return { x: (RING + 14) * cos(t), z: -(RING + 14) * sin(t), a: t + dir * PI / 2 }; });

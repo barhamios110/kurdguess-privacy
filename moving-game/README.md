@@ -1,17 +1,17 @@
 # Wara Wara (وەرە وەرە)
 
-A funny moving company for two people. You drive around an open town, the phone rings, you drive to the customer, carry everything out, drive it back to the workshop with a loose load, repair it and get paid. Thirty customers in six places: town, green village, night bazaar, golden farm, old castle and snow tower.
+A funny moving company for two people. You drive around an open town, the phone rings, you drive to the customer, carry everything out, drive it back to the workshop with a loose load, repair it and get paid. 42 customers in six places: town, green village, night bazaar, golden farm, old castle and snow tower.
 
 ## Play
 
 1. Install Node.js 20 or newer (nodejs.org).
 2. In this folder run `npm start` (or double-click `start-windows.bat`), then open http://localhost:3100
 
-| | Walk, drive | Grab, hammer, get in, kick | Lift up, put down (get out) | Jump, horn |
-|---|---|---|---|---|
-| Red | W A S D | E | R, F | Space |
-| Blue | Arrows | Enter | P, L | / |
-| Controller | Left stick | X | RB, LB | A (horn: B) |
+| | Walk, drive | Grab, hammer, get in, kick | Lift up, put down (get out) | Turn, tip over | Jump, horn |
+|---|---|---|---|---|---|
+| Red | W A S D | E | R, F | Q, C | Space |
+| Blue | Arrows | Enter | P, L | O, K | / |
+| Controller | Left stick | X | RB, LB | RT, LT | A (horn: B) |
 
 Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` turns the sound off, and in the workshop `G` ends the job early. When you play alone, the computer moves the other man.
 
@@ -27,6 +27,10 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 ## Good to know
 
 - One person can carry small things. Big things need two.
+- Hold the turn key to turn what you carry, press the tip key to put it on its next side: a sofa on its end fits through a door. Two people turn a big thing together.
+- Water runs out of the fish bowl and the aquarium when they lean, sheep run away, balloons float, a generator shakes.
+- Every job has three goals (care, time and one more). Each pays once.
+- Levels bring hats, colours and one big job for every place. The list is under "Levels".
 - One drives and the other holds the ropes with the grab key. If something falls off, go back and stop within 12 m of it.
 - In the workshop, hit when the pointer is in the green.
 - Three stars: lose nothing, arrive with 75% or more, and be quick.
@@ -47,7 +51,7 @@ A phone plays from its home screen only. In a phone's browser `door.js` shows ho
 
 ## The pickup
 
-`E` is the turbo and `R` the handbrake for drifting. Drifts and jumps bring money and fill the turbo. On a phone there is a stick and four buttons.
+`E` is the turbo and `R` the handbrake for drifting. Drifts and jumps bring money and fill the turbo. On a phone there is a stick and four buttons, six while you carry something.
 
 ## On your own server
 

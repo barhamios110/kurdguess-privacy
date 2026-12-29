@@ -35,7 +35,7 @@ export function createLeader(sim, plan) {
         const y = c.x > 9.8 && c.x < 15.4 && c.z > -.7 && c.z < 1.7 ? .75 : Math.max(...L.levels.filter(v => v === 0 || c.y > v - .1)), goal = [c.x + (heavy ? dir * (wide(now.it) + .6) : 0), y, c.z]; if (shop && y === .75) goal[0] = Math.min(goal[0], 14.7);
         if (heavy && idle > 420 && !now.gave && g && g.it !== now.it && !g.it.loaded) { const o = order.find(o => o.it === g.it), i = order.indexOf(now); if (o) { now.gave = true; order.splice(order.indexOf(o), 1); order.splice(order.indexOf(now), 0, o); if (i !== order.indexOf(o)) job = order.indexOf(o); idle = 0; return {}; } }   // something else is in the way: take that first
         if (heavy && wait < 0) idle++;
-        if (g?.it === now.it && wait < 0 && (heavy ? idle > 300 || hypot(goal[0] - me[0], goal[2] - me[2]) < .4 : at < 1.4)) { a = { grab: true }; wait = 60; idle = 0; } else a = walk(me, goal);
+        if (g?.it === now.it && wait < 0 && (heavy ? idle > 300 || hypot(goal[0] - me[0], goal[2] - me[2]) < .4 : at < 1.4)) { a = { grab: true }; wait = 60; idle = 0; } else a = shop && !goal[1] && c.z > 1.7 && leaveBed(me) || walk(me, goal);   // it fell beside the pickup: jump out
       }
     } else if (shop) {
       const it = sim.items.find(i => i.health < 100);

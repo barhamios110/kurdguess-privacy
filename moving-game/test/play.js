@@ -1,6 +1,6 @@
 // Two computer players do a whole job. Used by the tests and for tuning:  node test/play.js grandma
 import R from '../public/vendor/rapier.js';
-import { createSim } from '../public/sim.js';
+import { createSim, lying } from '../public/sim.js';
 import { createHelper, feet } from '../public/helper.js';
 import { house, workshop } from '../public/level.js';
 import { JOBS, bill } from '../public/jobs.js';
@@ -9,7 +9,7 @@ import { SHOP, lots } from '../public/map.js';
 import { createLeader, createDriver } from './leader.js';
 let ready;
 const say = (sim, e) => console.log(sim.time.toFixed(1), e.type, e.item?.id ?? '', e.n ?? '', e.harm?.toFixed(1) ?? '', e.kick?.toFixed(1) ?? '');
-export const lay = sim => sim.items.map(i => { const c = i.body.translation(); return { id: i.id, kind: i.kind, name: i.name, half: i.half, mass: i.mass, light: i.light, fragile: i.fragile, alive: i.alive, price: i.price, health: i.health, at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; });
+export const lay = lying;
 export async function carry(level, { seconds = 300, log = false, plan, perks, builds } = {}) {
   await (ready ??= R.init());
   const sim = createSim(R, level, perks, builds), [boss, mate] = sim.players, help = createHelper(sim, mate, boss), lead = createLeader(sim, plan), seen = [];

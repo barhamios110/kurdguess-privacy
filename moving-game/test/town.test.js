@@ -7,8 +7,8 @@ import { JOBS } from '../public/jobs.js';
 import { drive } from './play.js';
 await R.init();
 const run = (t, n, a = {}, b = {}) => { const all = []; for (let i = 0; i < n; i++) all.push(...t.step([a, b]).map(e => ({ ...e }))); return all; }, seen = (l, type) => l.some(e => e.type === type);
-test('the map: thirty addresses, clear roads, coins that can be reached', () => {
-  assert.equal(Object.keys(lots).length, 30); assert.equal(coins.length, 36); assert.equal(new Set(coins.map(c => c.id)).size, 36); assert.equal(ramps.length, 6);
+test('the map: 42 addresses, clear roads, coins that can be reached', () => {
+  assert.equal(Object.keys(lots).length, 42); assert.equal(coins.length, 36); assert.equal(new Set(coins.map(c => c.id)).size, 36); assert.equal(ramps.length, 6);
   for (const l of lines) for (const p of l.pts) assert.equal(pushOut(p.x, p.z, 3)[2], 0, `something stands on road ${l.id}`);
   for (const l of Object.values(lots)) { assert.equal(pushOut(l.spot.x, l.spot.z, 2.6)[2], 0, l.id); assert.ok(nearest(l.spot.x, l.spot.z).d < 9); for (const k of Object.values(lots)) assert.ok(k === l || Math.hypot(k.x - l.x, k.z - l.z) > 14); }
   for (const c of coins) assert.equal(pushOut(c.x, c.z, 1)[2], 0); for (const o of [...houses, ...trees]) { const n = nearest(o.x, o.z); assert.ok(!n || n.d > HALF + 2); }
@@ -42,7 +42,7 @@ test('wild players never break the town', () => {
     for (const v of [t.truck, ...t.players, t.ball, ...t.things, ...t.items.map(i => i.ground).filter(Boolean)]) assert.ok(Number.isFinite(v.x) && Number.isFinite(v.z) && Math.hypot(v.x, v.z) < 420, JSON.stringify(v)); assert.ok(t.load().length <= t.items.length); }
 });
 test('turbo, handbrake and drifting', () => {
-  const go = (n, a, start = {}) => { const t = createTown(R), l = lines[0]; Object.assign(t.truck, { x: 0, z: 32, a: 0, ...start }); const e = run(t, n, a); return { t, e, k: t.truck }; };
+  const go = (n, a, start = {}) => { const t = createTown(R), l = lines[0]; Object.assign(t.truck, { x: 0, z: 26, a: 0, ...start }); const e = run(t, n, a); return { t, e, k: t.truck }; };
   const plain = go(150, { z: -1 }), fast = go(150, { z: -1, hold: true }); assert.ok(fast.k.v > plain.k.v + 2, `${plain.k.v} ${fast.k.v}`); assert.ok(fast.k.nitro < .2 && plain.k.nitro === 1);
   const grip = go(50, { z: -1, x: 1 }, { v: 13 }), drift = go(50, { z: -1, x: 1, lift: 1 }, { v: 13 }); assert.ok(Math.abs(grip.k.w) < 1.2, `${grip.k.w}`); assert.ok(Math.abs(drift.k.w) > 2.5, `${drift.k.w}`); run(drift.t, 1); const e = run(drift.t, 200, {}); assert.ok(seen(e, 'drift') || drift.k.drift === 0);
 });

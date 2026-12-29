@@ -85,10 +85,10 @@ export const PLANS = {
     solids: [...shell(-12, G2 + 2.5), ...doorWall(F), box('side', H.x1, H.x1 + T, F, G2 + 2.5, H.z0, H.z1),
       box('floor', -12, S.x0, F - .2, F, H.z0, H.z1), box('floor', S.x0, H.x1, F - .2, F, S.z1, H.z1), box('floor', S.x1, H.x1, F - .2, F, H.z0, S.z1),
       box('floor', -12, -7, G2 - .2, G2, H.z0, H.z1), box('floor', -7, H.x1, G2 - .2, G2, S.z1, H.z1), box('floor', -2.5, H.x1, G2 - .2, G2, H.z0, S.z1),
-      box('rail', S.x0, S.x1, F, F + .75, S.z1 - .05, S.z1 + .03), box('rail', S.x1 - .04, S.x1 + .04, F, F + .75, H.z0, S.z1), box('rail', -7, -2.5, G2, G2 + .75, S.z1 - .05, S.z1 + .03), box('rail', -2.54, -2.46, G2, G2 + .75, H.z0, S.z1),
+      box('rail', S.x0, S.x1, F, F + .75, S.z1 - .05, S.z1 + .03), box('rail', S.x1 - .04, S.x1 + .04, F, F + .75, H.z0, S.z1), box('rail', -6, -2.5, G2, G2 + .75, S.z1 - .05, S.z1 + .03), box('rail', -2.54, -2.46, G2, G2 + .75, H.z0, S.z1),
       ...inner(1.6, G2, G2 + 2.3, -.5, 1.4), cut(-12, H.x1, 0), cut(-12, H.x1, F), cut(-12, H.x1, G2), box('counter', -6.6, -4.2, 0, .95, H.z0, -1.85), box('wardrobe', -12, -10.7, G2, G2 + 1.9, H.z0, -1.9)],
     hidden: [front('player', -12, H.x1, F, G2 - .2), front('player', -12, H.x1, G2, G2 + 3), front('all', -12, H.x1, 0, F - .2)],
-    stairs: [flight(-7, G2, -2.5, F, S.z0, S.z1, 'top2', 'bottom2'), flight(S.x0, F, S.x1, 0, S.z0, S.z1, 'stairTop', 'stairBottom')],
+    stairs: [flight(-7, G2, -2.5, F, S.z0, S.z1, 'top2', 'bottom2', []), flight(S.x0, F, S.x1, 0, S.z0, S.z1, 'stairTop', 'stairBottom')],
     nodes: { attic: [-9.6, G2, -.4], top2: [-7.3, G2, -1.8], atticMid: [-6.8, G2, .5], atticHall: [-.8, G2, .5], room: [3.6, G2, .5], bottom2: [-2.2, F, -1.8], stairTop: [-.7, F, -1.8], mid2: [-1.5, F, .5], left2: [-7.5, F, .5], right2: [2.4, F, .7], stairBottom: [4.3, 0, -1.8], hall: [5.6, 0, -1.3], living: [1.5, 0, .9], kitchen: [-5, 0, .3] },
     links: [...chain('room', 'atticHall', 'atticMid', 'attic', 'top2', 'bottom2', 'stairTop', 'stairBottom', 'hall', 'frontDoor', 'living', 'kitchen'), ...chain('stairTop', 'mid2', 'left2'), ['mid2', 'right2']] },
 };

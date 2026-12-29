@@ -1,13 +1,13 @@
 // The computer-controlled partner, so one person can play too.
-import { BED as B } from './level.js';
-const { hypot, abs, sin, cos } = Math;
+import { BED as B, RAMP } from './level.js';
+const { hypot, abs, sin, cos, min } = Math;
 /** Finds the way around one place. */
 export function createNav(L) {
   const { nodes, links, jumps, solids } = L, near = {}; for (const [a, b] of links) { (near[a] ??= []).push(b); (near[b] ??= []).push(a); }
   for (const [a, b] of jumps) near[a].push(b);
   const far = (a, b) => hypot(a[0] - b[0], (a[1] - b[1]) * 3, a[2] - b[2]);
   const walls = [...solids.filter(s => s.kind !== 'ground').map(s => ({ x0: s.x - s.hx, x1: s.x + s.hx, y0: s.y - s.hy, y1: s.y + s.hy, z0: s.z - s.hz, z1: s.z + s.hz })),
-    ...L.stairs.map(w => ({ x0: w.x0, x1: w.x1, y0: w.y1, y1: w.y0, z0: w.z0, z1: w.z1 }))];
+    ...L.stairs.map(w => ({ x0: w.x0, x1: w.x1, y0: w.y1, y1: w.y0, z0: w.z0, z1: w.z1 })), { x0: 8.6, x1: RAMP.x1, y0: 0, y1: .5, z0: RAMP.z0, z1: RAMP.z1 }];
   /** Can somebody walk straight from one point to the other? Both at foot height. */
   function clear(a, b, R = .27) {
     if (abs(a[1] - b[1]) > .5) return false;
@@ -59,7 +59,7 @@ export function follow(sim, me) {
 }
 const gap = (it, p) => { const c = it.body.translation(); return hypot(c.x - p[0], c.z - p[2]); };
 export function createHelper(sim, me, boss) {
-  const walk = createNav(sim.level).walker(), free = unstick(), trail = []; let rest = 0, aim = 0, tries = 0;
+  const walk = createNav(sim.level).walker(), free = unstick(), trail = []; let rest = 0, aim = 0, tries = 0, long = 0;
   return () => free(me, think());
   function think() {
     rest--;
@@ -68,10 +68,12 @@ export function createHelper(sim, me, boss) {
     const it = boss.item, mine = feet(me);
     if (it && !it.light) {
       const c = it.body.translation(), b = boss.body.translation(), dx = c.x - b.x, dz = c.z - b.z, l = hypot(dx, dz) || 1, reach = l + .15;
-      const goal = [c.x + dx / l * reach, feet(boss)[1], c.z + dz / l * reach], g = sim.findGrip(me); tries = l < 3 && hypot(c.x - mine[0], c.z - mine[2]) < it.half[0] + 1.3 ? tries + 1 : 0;
-      if (g?.it === it && rest < 0 && (hypot(goal[0] - mine[0], goal[2] - mine[2]) < .75 || tries > 130)) { rest = 40; tries = 0; return { grab: true }; }
+      const side = [0, 1, -1][(++long / 170 | 0) % 3], ux = side ? -dz / l * side : dx / l, uz = side ? dx / l * side : dz / l, far = side ? min(...it.half.filter((h, i) => i !== 1)) + .5 : reach;   // no way to the far end: try the sides
+      const goal = [c.x + ux * far, feet(boss)[1], c.z + uz * far], g = sim.findGrip(me); tries = l < 3 && hypot(c.x - mine[0], c.z - mine[2]) < it.half[0] + 1.3 ? tries + 1 : 0;
+      if (g?.it === it && rest < 0 && (hypot(goal[0] - mine[0], goal[2] - mine[2]) < .75 || tries > 130)) { rest = 40; tries = long = 0; return { grab: true }; }
       return walk(mine, goal);
     }
+    long = 0;
     const b = feet(boss);
     if (leaveBed(mine) && !(b[1] > .55 && b[0] > B.x0)) return leaveBed(mine);
     const broken = sim.level.fix && !it && sim.items.filter(i => i.loaded && i.health < 100).sort((x, y) => gap(x, mine) - gap(y, mine))[0];

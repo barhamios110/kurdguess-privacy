@@ -12,6 +12,17 @@ export const rotate = (q, v) => {
   const [x, y, z] = v, ix = q.w * x + q.y * z - q.z * y, iy = q.w * y + q.z * x - q.x * z, iz = q.w * z + q.x * y - q.y * x, iw = -q.x * x - q.y * y - q.z * z;
   return [ix * q.w - iw * q.x - iy * q.z + iz * q.y, iy * q.w - iw * q.y - iz * q.x + ix * q.z, iz * q.w - iw * q.z - ix * q.y + iy * q.x];
 };
+const mul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+const conj = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w }), yawQ = a => ({ x: 0, y: sin(a / 2), z: 0, w: cos(a / 2) }), AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/** From q to the turn that brings it to `to`: axis times angle. */
+const toward = (q, to) => { const e = mul(to, conj(q)), s = e.w < 0 ? -1 : 1, l = hypot(e.x, e.y, e.z), a = 2 * atan2(l, abs(e.w)), k = l > 1e-6 ? s * a / l : 0; return [e.x * k, e.y * k, e.z * k]; };
+/** Stands a thing on its next side: upright, on its back, on its end, upright again. */
+export function tipped(q) {
+  const ups = AXES.map(a => rotate(q, a)), i = ups.reduce((m, a, k) => abs(a[1]) > abs(ups[m][1]) ? k : m, 0), [x, y, z] = ups[(i + 1) % 3], l = hypot(-z, 1 + y, x) || 1;   // the shortest way that brings that side up
+  return mul({ x: -z / l, y: 0, z: x / l, w: (1 + y) / l }, q);
+}
+/** What a thing takes along from place to place. */
+export const lying = sim => sim.items.map(i => { const c = i.body.translation(), o = { at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; for (const k of ['id', 'kind', 'name', 'half', 'mass', 'light', 'fragile', 'alive', 'price', 'health', 'soft', 'ball', 'float', 'spill', 'shaky', 'runs']) if (i[k] !== undefined) o[k] = i[k]; return o; });
 const turnTo = (from, to, most) => { let d = (to - from) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return from + clamp(d, -most, most); };
 
 /**
@@ -35,9 +46,9 @@ export function createSim(R, L, perks = {}, builds = []) {
   }
 
   const items = L.items.map(def => {
-    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...def.at).setRotation(def.q ?? { x: 0, y: sin((def.yaw || 0) / 2), z: 0, w: cos((def.yaw || 0) / 2) }).setLinearDamping(.15).setAngularDamping(.6).setCcdEnabled(true));
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...def.at).setRotation(def.q ?? { x: 0, y: sin((def.yaw || 0) / 2), z: 0, w: cos((def.yaw || 0) / 2) }).setLinearDamping(def.float ? 1.2 : .15).setAngularDamping(def.ball ? 1.4 : .6).setGravityScale(def.float ? .25 : 1).setCcdEnabled(true));
     const [hx, hy, hz] = def.half, r = .04;
-    const collider = world.createCollider(R.ColliderDesc.roundCuboid(hx - r, hy - r, hz - r, r).setMass(def.mass).setFriction(.32).setRestitution(.08).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.mass * 40), body);
+    const collider = world.createCollider((def.ball ? R.ColliderDesc.ball(hx) : R.ColliderDesc.roundCuboid(hx - r, hy - r, hz - r, r)).setMass(def.mass).setFriction(def.ball ? .8 : .32).setRestitution(def.soft ? .5 : .08).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.mass * 40), body);
     const it = { ...def, body, collider, holders: [], health: def.health ?? 100, hitAt: -9, loaded: false, home: def.at };
     byCollider.set(collider.handle, it); setSolid(it, true); return it;
   });
@@ -56,6 +67,9 @@ export function createSim(R, L, perks = {}, builds = []) {
   let time = 0, running = true;
 
   const gripWorld = p => { const b = p.item.body, t = b.translation(), v = rotate(b.rotation(), p.grip); return [t.x + v[0], t.y + v[1], t.z + v[2]]; };
+  /** How far a thing reaches from its middle in one direction. */
+  const span = (it, d) => { const q = it.body.rotation(); return AXES.reduce((s, a, i) => { const w = rotate(q, a); return s + abs(w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) * it.half[i]; }, 0); };
+  const edge = min(...Object.values(L.nodes).map(n => n[0])) - 3;
   const tall = it => { const q = it.body.rotation(), e = [0, 1, 2].map(i => abs(rotate(q, [+(i === 0), +(i === 1), +(i === 2)])[1])); return e[0] * it.half[0] + e[1] * it.half[1] + e[2] * it.half[2]; };
 
   /** The best place on any item in reach: the middle of a side that faces sideways and is still free. */
@@ -96,8 +110,18 @@ export function createSim(R, L, perks = {}, builds = []) {
   }
   function grab(p) {
     const f = findGrip(p); if (!f) return say('miss', { n: p.n });
-    p.item = f.it; p.grip = f.grip; p.wait = .5; p.lift = p.held = 0; f.it.holders.push(p); f.it.loaded = f.it.told = false; stay(f.it, false); setSolid(f.it, false); f.it.body.wakeUp();
+    p.item = f.it; p.grip = f.grip; p.wait = .5; p.lift = p.held = 0; p.pose = null; f.it.holders.push(p); if (f.it.holders.length === 1) f.it.before = f.it.health; f.it.loaded = f.it.told = false; stay(f.it, false); setSolid(f.it, false); f.it.body.wakeUp();
     say('grab', { n: p.n, item: f.it });
+  }
+  /** Turns the carried thing onto its next side. A big one is taken by the sides that then look at the movers. */
+  function tip(p) {
+    const it = p.item, q = it.body.rotation();
+    if (it.light) { p.pose = mul(yawQ(-p.yaw), tipped(p.pose ? mul(yawQ(p.yaw), p.pose) : q)); p.wait = .5; }
+    else {
+      const to = tipped(q); for (const h of it.holders) { const n = rotate(conj(to), rotate(q, h.grip.map(sign))), a = n.reduce((m, v, k) => abs(v) > abs(n[m]) ? k : m, 0); h.grip = [0, 0, 0]; h.grip[a] = sign(n[a]) * it.half[a]; h.wait = 1.4; h.held = 0; h.pull = 0; }
+      it.aim = { q: to, left: 1.3 };
+    }
+    say('tip', { n: p.n, item: it });
   }
   function release(p, why) {
     const it = p.item; if (!it) return;
@@ -119,7 +143,7 @@ export function createSim(R, L, perks = {}, builds = []) {
     // stay a little above the ground, so steps and slopes are smooth
     const hit = world.castRay(new R.Ray(t, { x: 0, y: -1, z: 0 }), RIDE + .5, true, undefined, groups(0xffff, SOLID | ITEM), undefined, b, c => !p.item || c.handle !== p.item.collider.handle);
     const far = hit ? hit.timeOfImpact : 9; p.ground = far < RIDE + .22; p.air = max(0, p.air - STEP);
-    if (input.jump && p.ground && !p.air && v.y < 1 && !p.stun && (!p.item || p.item.light)) { b.setLinvel({ x: v.x, y: 4.7 * p.build.jump, z: v.z }, true); p.air = .3; say('jump', { n: p.n }); }
+    if (input.jump && p.ground && !p.air && v.y < 1 && !p.stun && (!p.item || p.item.light)) { b.setLinvel({ x: v.x, y: 4.7 * p.build.jump * (p.item?.float ? 1.4 : 1), z: v.z }, true); p.air = .3; say('jump', { n: p.n }); }
     let fy = 0; if (p.ground && !p.air) fy = m * clamp(9.81 + 260 * (RIDE - far) - 30 * v.y, -10, 60);
 
     const was = p.puffed, weak = breathe(p, p.build, l < .1 && !(p.item && !p.item.light) ? 0 : p.item ? p.item.light ? 1.5 : 2.6 : 1, STEP); if (weak && !was) say('puffed', { n: p.n });
@@ -128,6 +152,7 @@ export function createSim(R, L, perks = {}, builds = []) {
     const it = p.item, partner = it && it.holders.length > 1;
     const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, legs = (perks.shoes ? 1.15 : 1) * p.build.speed * (weak ? .58 : 1), push = p.ground ? (p.stun ? 380 : 1500) : 250;
     let sx = x * speed * legs, sz = z * speed * legs;
+    if (it && !it.light && it.spin && !p.stun) { const c = it.body.translation(); sx += it.spin * 1.15 * (t.z - c.z); sz -= it.spin * 1.15 * (t.x - c.x); }   // walk around it
     if (it && !it.light) {                                 // the further it stretches, the less you can pull away
       const g = gripWorld(p), ex = t.x + sin(p.yaw) * HAND - g[0], ez = t.z + cos(p.yaw) * HAND - g[2], gap = hypot(ex, ez);
       if (gap > .1) { const out = (sx * ex + sz * ez) / gap, cut = out > 0 ? out * clamp((gap - .15) / .75, 0, 1) : 0; sx -= ex / gap * cut; sz -= ez / gap * cut; }
@@ -139,15 +164,18 @@ export function createSim(R, L, perks = {}, builds = []) {
       const ib = it.body, c = ib.translation();
       if (it.light) {
         if (l > .1) p.yaw = turnTo(p.yaw, atan2(x, z), 9 * STEP);
-        const reach = (HAND + it.half[0]) * (1 - max(0, p.lift) * .35), tx = t.x + sin(p.yaw) * reach, ty = max(t.y + .12 + p.lift, t.y - RIDE + it.half[1] + .06), tz = t.z + cos(p.yaw) * reach, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, d = hypot(dx, dy, dz);
+        if (input.turn) { const q = ib.rotation(); p.pose ??= mul(yawQ(-p.yaw), q); p.pose = mul(yawQ(input.turn * 2.8 * STEP), p.pose); }
+        const deep = p.pose ? span(it, [sin(p.yaw), 0, cos(p.yaw)]) : it.half[0], reach = (HAND + deep) * (1 - max(0, p.lift) * .35), tx = t.x + sin(p.yaw) * reach, ty = max(t.y + .12 + p.lift, t.y - RIDE + (p.pose ? tall(it) : it.half[1]) + .06), tz = t.z + cos(p.yaw) * reach, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, d = hypot(dx, dy, dz);
         if (d > 1.15 && !(p.wait > 0)) return release(p, 'slip');
         const k = min(16, 7 / max(d, .01)); ib.setLinvel({ x: dx * k, y: dy * k, z: dz * k }, true);
+        p.wide = p.pose ? span(it, [cos(p.yaw), 0, -sin(p.yaw)]) : it.half[0];
+        if (p.pose) { const e = toward(ib.rotation(), mul(yawQ(p.yaw), p.pose)), k = 10; p.grip = rotate(conj(ib.rotation()), [-sin(p.yaw) * deep, 0, -cos(p.yaw) * deep]); ib.setAngvel({ x: e[0] * k, y: e[1] * k, z: e[2] * k }, true); } else {
         const q = ib.rotation(), up = rotate(q, [0, 1, 0]), side = rotate(q, [0, 0, 1]), da = turnTo(0, p.yaw - atan2(side[0], side[2]), 9);
-        const quarter = da - Math.round(da / (Math.PI / 2)) * Math.PI / 2; ib.setAngvel({ x: up[2] * 9, y: quarter * 10, z: -up[0] * 9 }, true);
+        const quarter = da - Math.round(da / (Math.PI / 2)) * Math.PI / 2; const flat = hypot(up[0], up[2]), s = up[1] < 0 ? 9 / max(flat, .05) : 9; ib.setAngvel({ x: -up[2] * s, y: quarter * 10, z: up[0] * s }, true); }
         p.hand = [c.x, c.y, c.z]; p.strain = .15;
       } else {
         p.held += STEP; const g = gripWorld(p), dirTo = atan2(c.x - t.x, c.z - t.z); p.yaw = turnTo(p.yaw, dirTo, 7 * STEP);
-        const high = tall(it), base = clamp(high + .2, .68, 1.2), top = 1.78; p.lift = clamp(p.lift, min(0, high + .02 - base), top - base);
+        const high = tall(it), base = clamp(high + .3, .8, 1.22), top = 1.78; p.lift = clamp(p.lift, min(0, high + .02 - base), top - base);
         const hold = t.y - RIDE + base + p.lift;
         const ex = t.x + sin(p.yaw) * HAND - g[0], ey = hold - g[1], ez = t.z + cos(p.yaw) * HAND - g[2], gap = hypot(ex, ez);
         const av = ib.angvel(), lv = ib.linvel(), rx = g[0] - c.x, ry = g[1] - c.y, rz = g[2] - c.z;
@@ -167,10 +195,11 @@ export function createSim(R, L, perks = {}, builds = []) {
 
   /** Two people keep a big thing from rolling over between them. */
   function steady(it) {
-    if (it.light || !it.holders.length) return;
+    if (!it.holders.length) it.aim = null; if (it.light || !it.holders.length) return;
+    if (it.aim) { const b = it.body, e = toward(b.rotation(), it.aim.q), a = b.angvel(), I = it.mass * (it.half[0] ** 2 + it.half[1] ** 2 + it.half[2] ** 2) / 3; it.aim.left -= STEP; if (it.aim.left < 0 || hypot(...e) < .06) it.aim = null; return void b.applyTorqueImpulse({ x: I * STEP * (60 * e[0] - 13 * a.x), y: I * STEP * (60 * e[1] - 13 * a.y), z: I * STEP * (60 * e[2] - 13 * a.z) }, true); }
     const b = it.body, q = b.rotation(), a = b.angvel(), I = it.mass * (it.half[0] ** 2 + it.half[1] ** 2 + it.half[2] ** 2) / 3, ax = it.holders[0].grip.map(v => sign(v)), n = rotate(q, ax);
     let best = [0, 1, 0], top = -1; for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const e = [0, 0, 0]; e[i] = s; if (abs(ax[i]) > .5) continue; const w = rotate(q, e); if (w[1] > top) { top = w[1]; best = w; } }
-    const roll = (best[2] * n[0] - best[0] * n[2]) , k = 95 * roll;        // up x best, along the carrying line
+    const roll = best[0] * n[2] - best[2] * n[0], k = 95 * roll;        // up x best, along the carrying line
     const d = it.holders.length > 1 ? 7 : 4;
     b.applyTorqueImpulse({ x: I * STEP * (-n[0] * k * -1 - a.x * d), y: I * STEP * (-n[1] * k * -1 - a.y * d), z: I * STEP * (-n[2] * k * -1 - a.z * d) }, true);
   }
@@ -179,18 +208,28 @@ export function createSim(R, L, perks = {}, builds = []) {
   function hop(it) {
     if (!it.alive || it.holders.length) { it.calm = 1.5; return; } if (it.loaded) return;
     it.calm = (it.calm ?? 2 + items.indexOf(it)) - STEP; if (it.calm > 0 || abs(it.body.linvel().y) > .2) return;
-    it.calm = 1.3 + abs(sin(time * 13)) * 1.6; const a = sin(time * 37 + items.indexOf(it)) * 3.1; it.body.setLinvel({ x: cos(a) * 1.1, y: 2.5, z: sin(a) * 1.1 }, true); it.body.setAngvel({ x: 0, y: sin(time * 23) * 3, z: 0 }, true); say('baa', { item: it });
+    it.calm = (1.3 + abs(sin(time * 13)) * 1.6) * (it.runs ? .55 : 1); let a = sin(time * 37 + items.indexOf(it)) * 3.1, go = 1.1;
+    if (it.runs) { const c = it.body.translation(), near = players.map(p => p.body.translation()).filter(t => hypot(t.x - c.x, t.z - c.z) < 2.6 && abs(t.y - c.y) < 1.5)[0]; if (near) { a = atan2(c.z - near.z, c.x - near.x) + sin(time * 5) * .6; go = 2.3; } }   // it does not want to come
+    it.body.setLinvel({ x: cos(a) * go, y: 2.5, z: sin(a) * go }, true); it.body.setAngvel({ x: 0, y: sin(time * 23) * 3, z: 0 }, true); say('baa', { item: it });
+  }
+  /** Things with a will of their own: water runs out when it leans, a motor shakes the hands. */
+  function quirks(it) {
+    if (it.spill && it.health > 25 && !(L.fix && it.loaded)) { const u = rotate(it.body.rotation(), [0, 1, 0])[1]; if (u < .62) { it.health = max(min(it.health, 25), it.health - 7 * STEP); it.wet = (it.wet || 0) - STEP; if (it.wet <= 0) { it.wet = .45; say('spill', { item: it }); } } else it.wet = 0; }
+    if ((it.spill || it.float) && it.light && !it.holders.length) { const b = it.body, u = rotate(b.rotation(), [0, 1, 0]), a = b.angvel(); if (u[1] < .98) b.setAngvel({ x: a.x * .9 - u[2] * .8 + (u[1] < -.9 ? .3 : 0), y: a.y * .95, z: a.z * .9 + u[0] * .8 }, true); }   // heavy at the bottom, it stands up again
+    if (it.shaky && it.holders.length) { const a = time * 41, m = it.mass; it.body.applyImpulse({ x: sin(a) * m * .012, y: cos(a * 1.3) * m * .012, z: cos(a) * m * .012 }, true); it.buzz = (it.buzz || 0) - STEP; if (it.buzz <= 0) { it.buzz = .5; say('rattle', { item: it }); } }
   }
   function step(inputs) {
     events.length = 0;
     if (running) time += STEP;
+    for (const it of items) it.spin = clamp(it.holders.reduce((s, h) => s + (inputs[h.n]?.turn || 0), 0), -1, 1);
     players.forEach((p, n) => {
       const i = inputs[n] || {};
       p.rest = max(0, (p.rest || 0) - STEP); p.swing = max(0, (p.swing || 0) - STEP); p.fix = findFix(p);
+      if (i.tip && p.item && p.stun <= 0 && !p.item.alive && !p.item.ball && !p.item.aim) tip(p);
       if (i.grab && p.stun <= 0) p.item ? release(p, 'drop') : p.fix ? hammer(p) : grab(p);
       movePlayer(p, i);
     });
-    items.forEach(steady); items.forEach(hop);
+    items.forEach(steady); items.forEach(hop); items.forEach(quirks);
     const before = items.map(it => it.body.linvel());
     world.step(queue);
     queue.drainContactForceEvents(e => {
@@ -199,19 +238,20 @@ export function createSim(R, L, perks = {}, builds = []) {
         const other = byCollider.get(o), i = items.indexOf(it), now = it.body.linvel(), kick = hypot(now.x - before[i].x, now.y - before[i].y, now.z - before[i].z);   // a knock changes the speed, pressure does not
         if (other && !other.half) { const v = before[i], s = hypot(v.x, v.y, v.z); if (s > 3.6 && !it.light) knock(other, v.x * .7, v.z * .7, 'squash'); continue; }
         if (kick < 1.3) continue;
-        const quiet = time - it.hitAt; it.hitAt = time; if (quiet < .35) continue;   // rubbing against something is one knock, not many
+        const quiet = time - it.hitAt; it.hitAt = time; if (quiet > .35) { it.hitFrom = time; it.hitHarm = 0; } else if (time - it.hitFrom > .05) continue;   // rubbing against something is one knock, not many. A flat thing lands in two or three moments
         if (it.alive) continue;                              // animals are tougher than furniture
-        const harm = min(30, (kick - 1.1) * (it.light ? 2.6 : 3) * (it.fragile || 1) * (perks.care ? .65 : 1)); it.health = max(0, it.health - harm);
-        say('hit', { item: it, kick, harm });
+        const all = min(30, (kick - 1.1) * (it.light ? 2.6 : 3) * (it.soft ? .15 : it.fragile || 1) * (perks.care ? .65 : 1)), harm = all - it.hitHarm; if (harm <= 0) continue; const again = it.hitHarm > 0; it.hitHarm = all; it.health = max(0, it.health - harm);
+        if (!again || harm > 3) say('hit', { item: it, kick, harm });
       }
     });
     for (const it of items) {
       const c = it.body.translation(), v = it.body.linvel();
-      if (c.y < -4) { it.body.setTranslation({ x: it.home[0], y: it.home[1] + .5, z: it.home[2] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+      if (!it.holders.length && (c.y < -4 || c.x < edge || abs(c.z) > 7.5)) { stay(it, false); it.done = false; it.health = max(it.health, it.before ?? 0);   // squeezed out through a wall: back where it began
+        it.body.setTranslation({ x: it.home[0], y: it.home[1] + .5, z: it.home[2] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
       if (it.freeAt != null && !it.holders.length) { const clear = players.every(p => { const t = p.body.translation(); return hypot(t.x - c.x, t.z - c.z) > .5 + max(it.half[0], it.half[2]) || abs(t.y - c.y) > 1.6; }); if (clear || time - it.freeAt > .35) { setSolid(it, true); it.freeAt = null; } }
       // on the roof of the pickup nobody can reach it: it rolls back down into the back
-      it.roof = !it.holders.length && c.x > 15.2 && c.x < 18.4 && c.y > 1.5 && hypot(v.x, v.y, v.z) < .3 ? (it.roof || 0) + STEP : 0;
-      if (it.roof > .8) { it.roof = 0; it.body.setLinvel({ x: -3.2, y: 2.6, z: (.5 - c.z) * 1.5 }, true); }
+      it.roof = !it.holders.length && c.x > 15.2 && c.x < 18.4 && c.y > 1.5 && (it.float || hypot(v.x, v.y, v.z) < .3) ? (it.roof || 0) + STEP : 0;
+      if (it.roof > .8) { it.roof = 0; it.body.setLinvel({ x: it.float ? -5.5 : -3.2, y: it.float ? 1 : 2.6, z: (.5 - c.z) * 1.5 }, true); }
       const was = it.loaded, b = L.goal;
       const lying = !it.holders.length && c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y > b.y && hypot(v.x, v.y, v.z) < .5;
       it.still = lying ? (it.still || 0) + STEP : 0; it.loaded = it.still > .4 || !!it.done; if (L.fix) stay(it, it.loaded && !it.holders.length); if (L.fix && it.loaded && it.health === 100) it.done = true;   // repaired is repaired, even if somebody bumps into it

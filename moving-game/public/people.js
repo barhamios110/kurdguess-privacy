@@ -6,7 +6,8 @@ export const BUILDS = [
   { id: 'slim', name: 'Slim', ku: 'باریک', what: 'Runs fast and jumps high, but cannot raise things.', speed: 1.17, jump: 1.16, lift: 0, strong: .9, tires: 0, round: .78, tall: 1.06, bars: [5, 1, 5] },
 ];
 export const SHIRTS = ['#c8452f', '#2f72b0', '#3c8f43', '#e0a020', '#7b4aa0', '#e8e0d0', '#d8588f', '#2b2b33'];
-export const HEADS = [['Hair', {}], ['Moustache', { moustache: true }], ['Cap', { cap: 1, moustache: true }], ['Scarf', { woman: true }]];
+/** name, look, and the level that opens it */
+export const HEADS = [['Hair', {}], ['Moustache', { moustache: true }], ['Cap', { cap: 1, moustache: true }], ['Scarf', { woman: true }], ['Straw hat', { hat: 'straw' }, 2], ['Turban', { hat: 'turban', moustache: true }, 7], ['Crown', { hat: 'crown', moustache: true }, 11]];
 /** The one who makes the game, and the one who joins (or helps). */
 export const TWO = ['ئەحە', 'جەحە'];
 export const LOOKS = [[0, 0, 2], [0, 1, 0]];              // [body, shirt, head]
