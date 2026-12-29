@@ -1,6 +1,7 @@
 // Rules of the game: question -> answers -> wrong platforms break -> scores -> next question.
 import { createWorld, face } from './world.js';
 import { parseAnswer } from './answer.js';
+import { loadQuestions, onQuestionsChanged } from './questions.js';
 import { setSound, play, sayAnswerIs, voiceLength } from './sound.js';
 
 const $ = id => document.getElementById(id);
@@ -13,7 +14,9 @@ const hasServer = ['localhost', '127.0.0.1'].includes(location.hostname) && !par
 const set = { seconds: 30, grace: 4 };
 
 await Promise.all([document.fonts.load('900 40px Vazirmatn', 'ڕۆ'), document.fonts.load('900 40px Vazirmatn', 'A')]).catch(() => {});
-const bank = await (await fetch('questions.json')).json();
+let bank = await loadQuestions();
+async function newQuestions() { try { bank = await loadQuestions(); deck = []; } catch (e) { console.warn('Questions did not load', e); } }   // used from the next round
+onQuestionsChanged(newQuestions);
 const world = createWorld($('view'), $('stage'));
 
 let phase = 'wait', left = 0, now = null, deck = [], rounds = 0, playing = false, bots = false, beat = 0, shown = -1;
@@ -52,7 +55,7 @@ function ask() {
   const from = deck.pop(), order = shuffle([0, 1, 2, 3]);
   now = { from, q: from.q, options: order.map(i => from.options[i]), right: order.indexOf(from.answer - 1) + 1 };
   picks.clear(); counts(); phase = 'ask'; left = set.seconds; shown = -1; beat = 0; rounds++;
-  $('topic').textContent = from.topic; showQuestion(now.q); $('q').className = now.q.length > 34 ? 'long' : '';
+  $('topic').textContent = from.topic; showQuestion(now.q); $('q').className = now.q.length > 60 ? 'longer' : now.q.length > 34 ? 'long' : '';
   world.round(now.options, rounds - 1); chips.forEach(c => { c.style.opacity = 1; }); play('start');
   if (bots) planBots();
 }
@@ -154,6 +157,7 @@ if (hasServer) {
   feed.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'comment') comment(m.player, m.text);
+    else if (m.type === 'questions') newQuestions();
     else if (m.type === 'follow') { if (playing) join(m.player); toast(m.player, 'فۆڵۆوی کرد، بەخێربێیت!'); }
     else if (m.type === 'gift') { if (playing) join(m.player); toast(m.player, m.count > 1 ? `سوپاس بۆ دیارییەکەت × ${ku(m.count)}` : 'سوپاس بۆ دیارییەکەت!'); }
     else if (m.type === 'status') {
@@ -177,6 +181,8 @@ if (hasServer) {
   $('say').onsubmit = e => { e.preventDefault(); if ($('sayText').value.trim()) say($('sayText').value); };
   for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => say(b.dataset.n);
   let on = false; $('sound').onclick = () => { on = !on; setSound(on); $('sound').setAttribute('aria-pressed', on); $('sound').textContent = on ? 'Mute' : 'Sound'; };
+  $('openQuestions').onclick = () => { $('dash').hidden = false; if (!$('dash').querySelector('iframe').src) $('dash').querySelector('iframe').src = 'dashboard.html'; };
+  $('closeQuestions').onclick = () => { $('dash').hidden = true; };
   begin(true);
 }
 window.game = { get phase() { return phase; }, get now() { return now; }, picks, people, world, get left() { return left; } };

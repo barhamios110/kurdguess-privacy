@@ -1,6 +1,6 @@
 // Turns a comment into an answer 1-4, or 0 when it is ordinary chat.
 const latin = s => s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6f0);
-const plain = s => latin(String(s)).toLowerCase()
+export const plain = s => latin(String(s)).toLowerCase()
   .replace(/[\u200b-\u200f\u064b-\u0652\u0640\ufe0f\u20e3]/g, '')
   .replace(/ك/g, 'ک').replace(/[يى]/g, 'ی').replace(/[ةھ]/g, 'ه').replace(/ه(?=\s|$)/g, 'ە')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KurdGuess questions</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-arabic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-latin-wght-normal.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#2b0a12;color-scheme:light;font:16px/1.5 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+header{background:#6e1023;color:#fff;padding:26px max(16px,calc(50vw - 500px)) 30px}
+h1{margin:0;font-size:38px;font-weight:900;line-height:1.05}
+header p{margin:6px 0 20px;color:#ffe3a1}
+#drop{display:grid;justify-items:center;gap:4px;text-align:center;background:#ffc52e;color:#2b1500;border:3px dashed #8a4b00;border-radius:18px;padding:30px 16px;cursor:pointer}
+#drop b{font-size:23px;font-weight:900;line-height:1.2}
+#drop.over{background:#fff}
+#drop:focus-within{outline:3px solid #fff;outline-offset:3px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header .row{margin-top:14px}
+main{padding:24px max(16px,calc(50vw - 500px)) 90px}
+button,.btn{font:700 15px/1.2 Vazirmatn,Tahoma,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#6e1023;color:#fff;cursor:pointer}
+button.soft{background:#f6e7e0;color:#6e1023}
+header button.soft{background:#8f2338;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #0d7a86;outline-offset:2px}
+input,select,textarea{font:16px/1.4 Vazirmatn,Tahoma,sans-serif;min-height:44px;width:100%;padding:8px 12px;border:2px solid #d9c3bb;border-radius:11px;background:#fff;color:inherit}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+h2{margin:0;font-size:24px;font-weight:900;line-height:1.2}
+[hidden]{display:none!important}
+.box{background:#fdf3e2;border-radius:18px;padding:20px;margin-bottom:26px;display:grid;gap:14px}
+#paste{background:#8f2338;border-radius:14px;padding:14px;margin-top:12px;display:grid;gap:10px}
+#paste textarea{min-height:130px;font-size:14px;direction:ltr}
+.bad{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-height:260px;overflow:auto}
+.bad li{background:#fff;border-radius:10px;padding:8px 12px;font-size:15px}
+.bad b{display:block;color:#b3131f}
+#tools{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;margin:14px 0 6px}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:16px 0;border-bottom:1px solid #ecdcd4}
+.q{direction:rtl;font-weight:800;font-size:18px;line-height:1.45}
+.q small{display:block;font-weight:600;font-size:14px;color:#9a5a10}
+.opts{direction:rtl;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;grid-column:1/-1}
+.opts span{background:#f8efe9;border-radius:9px;padding:6px 10px;overflow-wrap:anywhere;font-size:15px}
+.opts .yes{background:#0d7a55;color:#fff;font-weight:800}
+.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.four label{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+.four input[type=radio]{width:24px;min-height:24px;height:24px;margin:0;accent-color:#0d7a55}
+.kurd{direction:rtl}
+#bar{position:fixed;inset:auto 0 18px;margin:auto;width:max-content;max-width:calc(100% - 24px);background:#2b0a12;color:#fff;border-radius:14px;padding:8px 8px 8px 18px;display:flex;gap:14px;align-items:center;font-weight:700}
+#bar button{background:#ffc52e;color:#2b1500}
+.err{color:#b3131f;font-weight:700;margin:0}
+#paste .err,header .err{color:#ffd97a}
+@media(max-width:620px){.opts,.four{grid-template-columns:repeat(2,minmax(0,1fr))}.four{grid-template-columns:minmax(0,1fr)}#tools{grid-template-columns:minmax(0,1fr) 130px}#list li{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Questions</h1>
+  <p id="total">Loading…</p>
+  <label id="drop" for="file">
+    <input type="file" id="file" accept=".json,.txt,application/json,text/plain" multiple>
+    <b>Upload a question file</b>
+    <span>Tap to choose the JSON file, or drop it here</span>
+  </label>
+  <p class="err" id="uploadError" role="alert" hidden></p>
+  <div class="row">
+    <button class="soft" id="showPaste">Paste text instead</button>
+    <button class="soft" id="ask">Copy request for Claude</button>
+  </div>
+  <div id="paste" hidden>
+    <label>Paste the JSON text here <textarea id="pasteText" spellcheck="false"></textarea></label>
+    <div><button id="readPaste" style="background:#ffc52e;color:#2b1500">Check it</button></div>
+  </div>
+</header>
+<main>
+  <section class="box" id="review" hidden>
+    <h2 id="reviewTitle"></h2>
+    <p id="reviewText" style="margin:0"></p>
+    <ul class="bad" id="badList"></ul>
+    <div class="row"><button id="addAll"></button><button class="soft" id="replaceAll"></button><button class="soft" id="cancelReview">Cancel</button></div>
+  </section>
+  <form class="box" id="form" hidden>
+    <h2 id="formTitle"></h2>
+    <label>Question <input id="fq" class="kurd" maxlength="90"></label>
+    <label>Topic <input id="ft" class="kurd" maxlength="20" list="topics"></label><datalist id="topics"></datalist>
+    <div class="four" id="fopts" role="group" aria-label="Four answers. Mark the right one."></div>
+    <p class="err" id="formError" role="alert"></p>
+    <div class="row"><button>Save question</button><button type="button" class="soft" id="cancelForm">Cancel</button></div>
+  </form>
+  <div class="row" style="justify-content:space-between">
+    <h2>In the game now</h2>
+    <div class="row"><button class="soft" id="new">Write one question</button><button class="soft" id="save">Download all</button></div>
+  </div>
+  <div id="tools">
+    <input id="find" type="search" placeholder="Search" aria-label="Search questions">
+    <select id="topic" class="kurd" aria-label="Topic"></select>
+  </div>
+  <ul id="list"></ul>
+  <p id="none" hidden>No question matches this search.</p>
+  <button class="soft" id="more" hidden>Show more</button>
+</main>
+<div id="bar" role="status" hidden><span id="barText"></span><button id="undo">Undo</button></div>
+<script type="module" src="dashboard.js"></script>
+</body>
+</html>

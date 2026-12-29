@@ -23,7 +23,21 @@ Press **H** to open or close the settings. If the connection drops, the game rec
 
 ## Change the questions
 
-Edit `public/questions.json`. `answer` is the number of the right option (1-4). The game mixes the order of the options every time. Run `npm test` afterwards to catch mistakes.
+With the game running, open http://localhost:3000/dashboard.html.
+
+- **Upload a question file** takes a JSON file, checks it, skips questions you already have and shows what is wrong with any others.
+- **Copy request for Claude** gives you a message to send to Claude, who makes the file for you.
+- You can also write, edit, delete and search questions there. A running game uses the changes from the next question.
+
+Your questions are saved in `data/questions.json`. When you download a new version of this folder, copy your `data` folder into it, or use **Download all** first and upload that file again.
+
+The format of a file (`answer` is the number of the right option, 1-4; the game mixes the order every time):
+
+```json
+[
+{"topic":"وەرزش","q":"مۆندیالی ٢٠٢٢ لە کام وڵات بوو؟","options":["ڕووسیا","قەتەر","ئەڵمانیا","ژاپۆن"],"answer":2}
+]
+```
 
 ## Good to know
 

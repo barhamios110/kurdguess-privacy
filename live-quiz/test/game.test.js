@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseAnswer } from '../public/answer.js';
+import { sortUpload, readJson } from '../public/questions.js';
 import { toPlayer, chatText, cleanUsername } from '../tiktok.js';
 
 test('numbers in every script', () => {
@@ -16,16 +17,24 @@ test('a written answer that is itself a number', () => {
   assert.equal(parseAnswer('٧', o), 3);
   assert.equal(parseAnswer('4', o), 4);
 });
-test('every question is complete', () => {
+test('every question that comes with the game is complete', () => {
   const qs = JSON.parse(readFileSync(new URL('../public/questions.json', import.meta.url)));
-  assert.ok(qs.length >= 50);
-  assert.equal(new Set(qs.map(q => q.q)).size, qs.length);
-  for (const q of qs) {
-    assert.equal(new Set(q.options).size, 4, q.q);
-    assert.ok(q.options.every(o => o && o.length <= 16), q.q);
-    assert.ok([1, 2, 3, 4].includes(q.answer), q.q);
-    assert.ok(q.topic && q.q.length <= 62, q.q);
-  }
+  const { fresh, repeated, bad } = sortUpload(qs);
+  assert.deepEqual([fresh.length, repeated, bad], [qs.length, [], []]);
+});
+test('an uploaded file is sorted into new, repeated and wrong', () => {
+  const q = { topic: 'a', q: 'پرسیار ١؟', options: ['1', '2', '3', '4'], answer: 2 };
+  const r = sortUpload({ questions: [q, { ...q, q: 'پرسیار 1' }, { ...q, q: 'b', answer: '3' }, { ...q, q: 'c', answer: 5 }, { ...q, q: 'd', options: ['1', '2'] },
+    { ...q, q: 'e', options: ['x', 'X', 'y', 'z'] }, { ...q, q: 'f'.repeat(91) }, null, { ...q, q: 'old' }] }, [{ q: 'Old?' }]);
+  assert.deepEqual(r.fresh.map(x => [x.q, x.answer]), [['پرسیار ١؟', 2], ['b', 3]]);
+  assert.equal(r.repeated.length, 2);
+  assert.deepEqual(r.bad.map(x => x.number), [4, 5, 6, 7, 8]);
+  assert.throws(() => sortUpload({}));
+});
+test('pasted text', () => {
+  assert.deepEqual(readJson('```json\n[1]\n```'), [1]);
+  assert.deepEqual(readJson('\uFEFF[1]'), [1]);
+  assert.throws(() => readJson('[1,'));
 });
 test('TikTok messages, new and old field names', () => {
   const url = 'https://p16.tiktokcdn.com/a.webp';

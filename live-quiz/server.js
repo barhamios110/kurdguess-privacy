@@ -1,12 +1,14 @@
 // Serves the game and passes TikTok LIVE comments to it.
 //   npm start -- your_tiktok_username
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toPlayer, chatText, cleanUsername } from './tiktok.js';
+import { sortUpload, toJson } from './public/questions.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const OWN = path.join(ROOT, '..', 'data', 'questions.json');   // questions saved in the dashboard
 const PORT = Number(process.env.PORT) || 3000;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 
@@ -83,6 +85,14 @@ async function connect(username) {
   } catch (e) { lost(e?.message || String(e)); }
 }
 
+let saving = Promise.resolve();
+async function saveQuestions(list) {
+  await mkdir(path.dirname(OWN), { recursive: true });
+  await copyFile(OWN, OWN.replace('.json', '.previous.json')).catch(() => {});
+  await writeFile(OWN + '.new', toJson(list));
+  await rename(OWN + '.new', OWN);
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
 
@@ -106,6 +116,21 @@ async function handle(req, res) {
     return res.writeHead(204).end();
   }
 
+  if (url.pathname === '/questions' && req.method === 'POST') {
+    if (!/^application\/json/.test(req.headers['content-type'] || '')) return res.writeHead(415).end();
+    const parts = []; let size = 0;
+    for await (const part of req) { if ((size += part.length) > 8e6) return res.writeHead(413).end('The file is too big.'); parts.push(part); }
+    let sorted;
+    try { sorted = sortUpload(JSON.parse(Buffer.concat(parts))); } catch { return res.writeHead(400).end('That is not a list of questions.'); }
+    if (sorted.bad.length) return res.writeHead(400).end(sorted.bad[0].error);
+    if (!sorted.fresh.length) return res.writeHead(400).end('The game needs at least one question.');
+    const job = saving.then(() => saveQuestions(sorted.fresh));
+    saving = job.catch(() => {});
+    await job;
+    send('questions', {});
+    return res.writeHead(204).end();
+  }
+
   if (url.pathname.startsWith('/avatar/')) {
     const from = avatars.get(decodeURIComponent(url.pathname.slice(8)));
     if (!from) return res.writeHead(404).end();
@@ -118,7 +143,8 @@ async function handle(req, res) {
 
   const file = path.normalize(path.join(ROOT, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
   if (!file.startsWith(ROOT + path.sep)) return res.writeHead(403).end();
-  const data = await readFile(file).catch(() => null);
+  const own = url.pathname === '/questions.json' && await readFile(OWN).catch(() => null);
+  const data = own || await readFile(file).catch(() => null);
   if (!data) return res.writeHead(404).end('Not found');
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(data);
@@ -127,7 +153,7 @@ async function handle(req, res) {
 http.createServer((req, res) => {
   handle(req, res).catch(e => { console.error(e.message); if (!res.headersSent) res.writeHead(500); res.end(); });
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`\n  KurdGuess Live:  http://localhost:${PORT}\n`);
+  console.log(`\n  KurdGuess Live:  http://localhost:${PORT}\n  Questions:       http://localhost:${PORT}/dashboard.html\n`);
   const name = cleanUsername(process.argv[2] || '');
   if (name) connect(name);
 });
