@@ -30,7 +30,7 @@ const turnTo = (from, to, most) => { let d = (to - from) % (2 * Math.PI); if (d 
  */
 export function createSim(R, L, perks = {}, builds = []) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
-  const queue = new R.EventQueue(true), events = [], byCollider = new Map();
+  let slick = false; const queue = new R.EventQueue(true), events = [], byCollider = new Map();
   const say = (type, data) => events.push({ type, ...data });
 
   const fixed = (desc, g) => world.createCollider(desc.setFriction(.55).setCollisionGroups(g));
@@ -150,7 +150,7 @@ export function createSim(R, L, perks = {}, builds = []) {
     const up = clamp(input.lift || 0, -1, 1), raise = up > 0 ? weak ? 0 : up * p.build.lift : up; if (p.item && up > .5 && !p.build.lift && !p.asked) say('cannot', { n: p.n }); p.asked = up > .5;
     if (p.item) { p.lift = clamp(p.lift + raise * (perks.gloves ? 1.8 : 1.15) * STEP, p.item.light ? -.55 : -.6, !p.build.lift ? 0 : p.item.light ? .95 : 1.1); if (weak && p.lift > 0) p.lift = max(0, p.lift - STEP * .7); }
     const it = p.item, partner = it && it.holders.length > 1;
-    const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, legs = (perks.shoes ? 1.15 : 1) * p.build.speed * (weak ? .58 : 1), push = p.ground ? (p.stun ? 380 : 1500) : 250;
+    const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, legs = (perks.shoes ? 1.15 : 1) * p.build.speed * (weak ? .58 : 1), push = (p.ground ? (p.stun ? 380 : 1500) : 250) * (slick && t.x > 6.8 ? .36 : 1);
     let sx = x * speed * legs, sz = z * speed * legs;
     if (it && !it.light && it.spin && !p.stun) { const c = it.body.translation(); sx += it.spin * 1.15 * (t.z - c.z); sz -= it.spin * 1.15 * (t.x - c.x); }   // walk around it
     if (it && !it.light) {                                 // the further it stretches, the less you can pull away
@@ -239,7 +239,7 @@ export function createSim(R, L, perks = {}, builds = []) {
         if (other && !other.half) { const v = before[i], s = hypot(v.x, v.y, v.z); if (s > 3.6 && !it.light) knock(other, v.x * .7, v.z * .7, 'squash'); continue; }
         if (kick < 1.3) continue;
         const quiet = time - it.hitAt; it.hitAt = time; if (quiet > .35) { it.hitFrom = time; it.hitHarm = 0; } else if (time - it.hitFrom > .05) continue;   // rubbing against something is one knock, not many. A flat thing lands in two or three moments
-        if (it.alive) continue;                              // animals are tougher than furniture
+        if (it.alive || it.dog || it.child) { if (it.child && kick > 6) say('hit', { item: it, kick, harm: 0 }); continue; }   // animals are tougher than furniture
         const all = min(30, (kick - 1.1) * (it.light ? 2.6 : 3) * (it.soft ? .15 : it.fragile || 1) * (perks.care ? .65 : 1)), harm = all - it.hitHarm; if (harm <= 0) continue; const again = it.hitHarm > 0; it.hitHarm = all; it.health = max(0, it.health - harm);
         if (!again || harm > 3) say('hit', { item: it, kick, harm });
       }
@@ -253,12 +253,12 @@ export function createSim(R, L, perks = {}, builds = []) {
       it.roof = !it.holders.length && c.x > 15.2 && c.x < 18.4 && c.y > 1.5 && (it.float || hypot(v.x, v.y, v.z) < .3) ? (it.roof || 0) + STEP : 0;
       if (it.roof > .8) { it.roof = 0; it.body.setLinvel({ x: it.float ? -5.5 : -3.2, y: it.float ? 1 : 2.6, z: (.5 - c.z) * 1.5 }, true); }
       const was = it.loaded, b = L.goal;
-      const lying = !it.holders.length && c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y > b.y && hypot(v.x, v.y, v.z) < .5;
+      const lying = !it.child && !it.holders.length && c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y > b.y && hypot(v.x, v.y, v.z) < .5;
       it.still = lying ? (it.still || 0) + STEP : 0; it.loaded = it.still > .4 || !!it.done; if (L.fix) stay(it, it.loaded && !it.holders.length); if (L.fix && it.loaded && it.health === 100) it.done = true;   // repaired is repaired, even if somebody bumps into it
       if (it.loaded && !was && !it.told) { it.told = true; say('loaded', { item: it }); }
     }
     if (running && items.every(i => i.loaded && (!L.fix || i.health === 100))) { running = false; say('win', { time }); }
     return events;
   }
-  return { world, level: L, players, items, step, needle, zone, findGrip, gripWorld, get time() { return time; }, get running() { return running; } };
+  return { world, level: L, players, items, step, needle, zone, findGrip, gripWorld, set slick(v) { slick = v; }, get time() { return time; }, get running() { return running; } };
 }

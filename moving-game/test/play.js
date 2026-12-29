@@ -6,22 +6,23 @@ import { house, workshop } from '../public/level.js';
 import { JOBS, bill } from '../public/jobs.js';
 import { createTown, ropeMan } from '../public/town.js';
 import { SHOP, lots } from '../public/map.js';
+import { createTrouble } from '../public/trouble.js';
 import { createLeader, createDriver } from './leader.js';
 let ready;
 const say = (sim, e) => console.log(sim.time.toFixed(1), e.type, e.item?.id ?? '', e.n ?? '', e.harm?.toFixed(1) ?? '', e.kick?.toFixed(1) ?? '');
 export const lay = lying;
-export async function carry(level, { seconds = 300, log = false, plan, perks, builds } = {}) {
+export async function carry(level, { seconds = 300, log = false, plan, perks, builds, trouble } = {}) {
   await (ready ??= R.init());
-  const sim = createSim(R, level, perks, builds), [boss, mate] = sim.players, help = createHelper(sim, mate, boss), lead = createLeader(sim, plan), seen = [];
+  const sim = createSim(R, level, perks, builds), [boss, mate] = sim.players, help = createHelper(sim, mate, boss), lead = createLeader(sim, plan), seen = [], fuss = trouble && createTrouble(R, sim, trouble);
   for (let n = 0; n < seconds * 60 && sim.running; n++) {
-    for (const e of sim.step([lead(), help()])) if (!['miss', 'jump'].includes(e.type)) { seen.push(e.type); if (log) say(sim, e); }
+    for (const e of (fuss || sim).step([lead(), help()])) if (!['miss', 'jump'].includes(e.type)) { seen.push(e.type); if (log) say(sim, e); }
     if (log && n % 600 === 0) console.log('  t', sim.time.toFixed(0), 'boss', feet(boss).map(v => v.toFixed(1)).join(), boss.item?.id ?? '', 'mate', feet(mate).map(v => v.toFixed(1)).join(), mate.item?.id ?? '');
   }
-  return { sim, seen, won: !sim.running, time: sim.time };
+  return { sim, seen, fuss, won: !sim.running, time: sim.time };
 }
-export async function drive(job, load, { speed = 10, log = false, perks, rope = true, reckless = false, seconds = 240, home = true } = {}) {
+export async function drive(job, load, { speed = 10, log = false, perks, rope = true, reckless = false, seconds = 240, home = true, car, wet } = {}) {
   await (ready ??= R.init());
-  const d = createTown(R, { at: home ? job.id : 'shop', load, perks, alone: true }), go = createDriver(d, job.id, home, speed, reckless), seen = []; let won = false; d.goal = home ? SHOP.spot : lots[job.id].spot;
+  const d = createTown(R, { at: home ? job.id : 'shop', load, perks, alone: true, car, wet }), go = createDriver(d, job.id, home, speed, reckless), seen = []; let won = false; d.goal = home ? SHOP.spot : lots[job.id].spot;
   for (let n = 0; n < seconds * 60 && !won; n++) { for (const e of d.step([go(), { hold: rope && ropeMan(d) }])) { seen.push(e.type); if (e.type === 'arrived') won = true; if (log && e.type !== 'hit') console.log(d.time.toFixed(1), e.type, e.item?.id ?? '', 'v', d.truck.v.toFixed(1)); }
     if (log && n % 120 === 0) console.log('  t', d.time.toFixed(0), d.truck.x.toFixed(0), d.truck.z.toFixed(0), 'v', d.truck.v.toFixed(1), d.truck.off ? 'grass' : ''); }
   return { d, seen, won, time: d.time };

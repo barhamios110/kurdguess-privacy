@@ -2,6 +2,7 @@
 // The load is loose. It is simulated inside the pickup and feels every turn, bump and jump.
 import { BED, pickup } from './level.js';
 import { STEP } from './sim.js';
+import { CARS } from './cars.js';
 import { BUILDS, breathe } from './people.js';
 import { HALF, INNER, SHOP, PITCH, TEA, lots, lines, things as THINGS, ramps, coins, discs, nearest, pushOut, land } from './map.js';
 const { sin, cos, min, max, abs, hypot, sign, atan2, PI } = Math;
@@ -10,10 +11,11 @@ const clamp = (v, a, b) => min(b, max(a, v)), random = seed => () => ((seed = (s
 export const PIVOT = [13.4, 0, (BED.z0 + BED.z1) / 2];
 
 /** at: 'shop' or the address the pickup stands at. load: what lies in the pickup. alone: the second person stays at the ropes. got: coins found before. */
-export function createTown(R, { at = 'shop', load = [], perks = {}, alone = false, shared = true, got = [], out = false, builds = [] } = {}) {
+export function createTown(R, { at = 'shop', load = [], perks = {}, alone = false, shared = true, got = [], out = false, builds = [], car = CARS[0], wet = false } = {}) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
-  const events = [], say = (type, data) => events.push({ type, ...data }), rnd = random(4711 + load.length), grip = perks.ropes ? .55 : .36;
+  const events = [], say = (type, data) => events.push({ type, ...data }), rnd = random(4711 + load.length), grip = (perks.ropes ? .55 : .36) * car.grip;
   for (const s of pickup) world.createCollider(R.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setTranslation(s.x, s.y, s.z).setFriction(grip));
+  if (car.wall) for (const s of pickup) if (s.kind === 'bedside') world.createCollider(R.ColliderDesc.cuboid(s.hx, car.wall / 2, s.hz).setTranslation(s.x, 1.25 + car.wall / 2, s.z).setFriction(.2)); if (car.wall) world.createCollider(R.ColliderDesc.cuboid(.05, car.wall / 2 + .1, 1.1).setTranslation(BED.x0 - .02, 1.15 + car.wall / 2, PIVOT[2]).setFriction(.2));
   const place = it => { const b = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...it.at).setRotation(it.q).setLinearDamping(.1).setAngularDamping(.8).setCcdEnabled(true).setCanSleep(false)), [x, y, z] = it.half, r = .04; world.createCollider(R.ColliderDesc.roundCuboid(x - r, y - r, z - r, r).setMass(it.mass).setFriction(grip).setRestitution(.05), b); it.body = b; };
   const items = load.map(l => ({ ...l, body: null, ground: null, near: 0, far: 0, hitAt: -9 })); items.forEach(place);
   const from = at === 'shop' ? SHOP.spot : lots[at].spot, t = { x: from.x, z: from.z, a: from.a, y: 0, vy: 0, v: 0, steer: 0, roll: 0, pitch: 0, hop: 0, hopV: 0, ax: 0, az: 0, off: false, w: 0, nitro: 1, boost: false, brake: false, drift: 0 };
@@ -23,17 +25,17 @@ export function createTown(R, { at = 'shop', load = [], perks = {}, alone = fals
   if (out) players[0].seat = null, players[0].x = t.x + 2.2, players[0].z = t.z + 1;
 
   const outward = p => { const x = p.x - PIVOT[0], z = p.z - PIVOT[2]; return { x: t.x + cos(t.a) * x + sin(t.a) * z, y: p.y + t.y, z: t.z - sin(t.a) * x + cos(t.a) * z }; };
-  function jolt(k) { t.hopV += k * .55; for (const it of items) if (it.body) { const v = it.body.linvel(), w = it.body.angvel(), f = holding ? .45 : 1; it.body.setLinvel({ x: v.x + (rnd() - .5) * k * .4 * f, y: v.y + k * (.7 + rnd() * .5) * f, z: v.z + (rnd() - .5) * k * .4 * f }, true); it.body.setAngvel({ x: w.x + (rnd() - .5) * k * f, y: w.y, z: w.z + (rnd() - .5) * k * f }, true); } }
+  function jolt(k) { k *= car.calm; t.hopV += k * .55; for (const it of items) if (it.body) { const v = it.body.linvel(), w = it.body.angvel(), f = holding ? .45 : 1; it.body.setLinvel({ x: v.x + (rnd() - .5) * k * .4 * f, y: v.y + k * (.7 + rnd() * .5) * f, z: v.z + (rnd() - .5) * k * .4 * f }, true); it.body.setAngvel({ x: w.x + (rnd() - .5) * k * f, y: w.y, z: w.z + (rnd() - .5) * k * f }, true); } }
   const hurt = (it, harm) => { if (!it.alive) it.health = max(0, it.health - harm * (it.fragile || 1) * (perks.care ? .65 : 1)); };
   const local = (x, z) => { const dx = x - t.x, dz = z - t.z; return [dx * cos(t.a) - dz * sin(t.a), dx * sin(t.a) + dz * cos(t.a)]; }, paved = (x, z) => { const r = hypot(x, z); if (r < INNER + HALF) return true; const n = nearest(x, z); return n && n.d < HALF + .4 || discs.some(d => hypot(d.x - x, d.z - z) < d.r) || ramps.some(r => { const u = (x - r.x) * cos(r.a) - (z - r.z) * sin(r.a); return u > -44 && u < 30 && abs((x - r.x) * sin(r.a) + (z - r.z) * cos(r.a)) < 3.4; }) || goal && hypot(goal.x - x, goal.z - z) < goal.r + 1; };
 
   function drivePickup(input) {
-    const fly = t.y > .02, boost = t.boost = !!input.hold && t.nitro > 0 && !t.empty && t.v > -1, slide = (input.lift || 0) > .5 && abs(t.v) > 2, gas = boost ? 1 : clamp(-(input.z || 0), -1, 1), full = items.some(i => i.body), off = t.off = !paved(t.x, t.z), snow = land(t.x, t.z), top = (off ? (perks.tyres ? 11 : 8) : perks.engine ? 18.5 : 16) + (boost ? off ? 4 : 7.5 : 0), icy = time < iceTill ? .22 : snow.env === 'snow' && snow.k > .5 ? .7 : 1, hold = perks.tyres ? 1 - (1 - icy) * .4 : icy, was = t.v, pull = (full ? 4.8 : 7) * (perks.engine ? 1.2 : 1) + (boost ? 5 : 0);
+    const fly = t.y > .02, boost = t.boost = !!input.hold && t.nitro > 0 && !t.empty && t.v > -1, slide = (input.lift || 0) > .5 && abs(t.v) > 2, gas = boost ? 1 : clamp(-(input.z || 0), -1, 1), full = items.some(i => i.body), off = t.off = !paved(t.x, t.z), snow = land(t.x, t.z), road = (perks.engine ? 18.5 : 16) * car.top, top = (off ? min(road, (perks.tyres ? 11 : 8) * car.off) : road) + (boost ? off ? 4 : 7.5 : 0), icy = time < iceTill ? .22 : wet ? .62 : snow.env === 'snow' && snow.k > .5 ? .7 : 1, hold = perks.tyres ? 1 - (1 - icy) * .4 : icy, was = t.v, pull = (full ? 4.8 : 7) * car.pull * (perks.engine ? 1.2 : 1) + (boost ? 5 : 0);
     t.nitro = clamp(t.nitro + (boost ? -STEP / (perks.turbo ? 4.4 : 2.4) : STEP / 11 + (t.drift > .3 ? STEP / 3 : 0)), 0, 1); if (!t.nitro) t.empty = true; if (t.empty && (t.nitro > .25 && !input.hold)) t.empty = false; t.brake = gas < 0 && t.v > .3 || slide;
     let a = gas > 0 ? (t.v < 0 ? 9 : pull * (1 - t.v / top)) : gas < 0 ? (t.v > .3 ? -8.5 * hold : -3 * (1 + t.v / 5)) : -sign(t.v) * min(abs(t.v) / STEP, 1.3); if (t.v > top) a = min(a, off ? -7 : -3.5); if (slide) a = min(a, 0) - 2.2 * sign(t.v); if (!fly) t.v += a * STEP;
-    t.steer += (clamp(input.x || 0, -1, 1) - t.steer) * min(1, STEP * 6.5 * hold); const turn = fly ? 0 : t.v * t.steer * (.62 / (1 + abs(t.v) * .15)) / 3.1 * (slide ? 1.75 : 1); t.a -= turn * STEP;
+    t.steer += (clamp(input.x || 0, -1, 1) - t.steer) * min(1, STEP * 6.5 * hold); const turn = fly ? 0 : t.v * t.steer * (.62 / (1 + abs(t.v) * .15)) / 3.1 * (slide ? 1.75 : 1) * car.turn; t.a -= turn * STEP;
     /* the tyres: the car keeps going where it went, and grip pulls it straight again. Little grip is a drift. */
-    const bite = fly ? 0 : (slide ? 1.5 : t.drift > .2 && abs(t.w) > 1.4 ? 4.5 : 15) * (icy < .5 ? .3 : 1); t.w += t.v * turn * STEP; const side = t.w * bite; t.w *= Math.exp(-bite * STEP); { const most = max(2, abs(t.v) * .62); t.w = clamp(t.w, -most, most); }
+    const bite = fly ? 0 : (slide ? 1.5 : t.drift > .2 && abs(t.w) > 1.4 ? 4.5 : 15) * (icy < .5 ? .3 : wet ? .55 : 1); t.w += t.v * turn * STEP; const side = t.w * bite; t.w *= Math.exp(-bite * STEP); { const most = max(2, abs(t.v) * .62); t.w = clamp(t.w, -most, most); }
     t.x += (cos(t.a) * t.v - sin(t.a) * t.w) * STEP; t.z -= (sin(t.a) * t.v + cos(t.a) * t.w) * STEP;
     if (abs(t.w) > 1.7 && t.v > 5 && !fly) t.drift += STEP; else if (t.drift) { if (t.drift > .7) say('drift', { long: t.drift }); t.drift = 0; }
     if (off && !fly && abs(t.v) > 2 && rnd() < .05) jolt(.3 + abs(t.v) * .045);
@@ -140,7 +142,7 @@ export function createTown(R, { at = 'shop', load = [], perks = {}, alone = fals
   }
   /** What arrives, and how it lies. */
   const cargo = () => { for (const it of items) if (it.body && it.body.translation().x > BED.x1 - .2) { world.removeRigidBody(it.body); it.body = null; reload(it); } return items.filter(i => i.body).map(i => { const c = i.body.translation(), { body, ground, near, far, before, hitAt, ...def } = i; return { ...def, at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; }); };
-  return { truck: t, items, things, players, ball, left, step, load: cargo, set alone(v) { alone = v; const p = players[1]; if (v && p.seat === null) p.seat = players[0].seat === 1 ? 0 : 1; if (v && p.seat === 0) { p.seat = 1; if (players[0].seat === 1) players[0].seat = 0; } }, get goal() { return goal; }, set goal(g) { goal = g; inside = 0; }, get time() { return time; }, get power() { return power; }, get holding() { return holding; }, get tired() { return tired; } };
+  return { truck: t, items, things, players, ball, left, step, load: cargo, set alone(v) { alone = v; const p = players[1]; if (v && p.seat === null) p.seat = players[0].seat === 1 ? 0 : 1; if (v && p.seat === 0) { p.seat = 1; if (players[0].seat === 1) players[0].seat = 0; } }, set car(c) { car = c; }, get goal() { return goal; }, set goal(g) { goal = g; inside = 0; }, get time() { return time; }, get power() { return power; }, get holding() { return holding; }, get tired() { return tired; } };
 }
 /** The helper at the ropes: pulls when the load wants to go. */
 export const ropeMan = d => d.items.some(i => i.body) && hypot(d.truck.ax, d.truck.az) > (d.power > .6 ? 2 : 3.4);

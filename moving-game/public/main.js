@@ -5,19 +5,21 @@ import RAPIER from './vendor/rapier.js';
 import { createSim, STEP, lying as layOf } from './sim.js';
 import { createHelper } from './helper.js';
 import { house, workshop, PLANS } from './level.js';
-import { JOBS, PLACES, PERKS, PAINTS, isOpen, calling, bill, LEVELS, goalsOf, GOAL_PAY } from './jobs.js';
+import { JOBS, PLACES, PERKS, PAINTS, isOpen, calling, bill, surprise, LEVELS, goalsOf, GOAL_PAY } from './jobs.js';
+import { createTrouble, TROUBLES, KINDS_ as TROUBLE_IDS, POST, REWARD } from './trouble.js';
+import { CARS, carOf } from './cars.js';
 import { createTown, ropeMan } from './town.js';
 import { SHOP, TEA, HALF, lots, coins, spokes, ring as RINGROAD, inner } from './map.js';
 import { createView } from './view.js';
 import { setPaint } from './art.js';
-import { wake, play, volume, engine, music, tune } from './sound.js';
+import { wake, play, volume, engine, music, tune, rain } from './sound.js';
 import { BUILDS, SHIRTS, HEADS, LOOKS, TWO, cleanLook, buildOf } from './people.js';
 import { connect, newCode, cleanCode } from './net.js';
 
 const $ = id => document.getElementById(id), { max, min, floor, random, round, hypot, abs, atan2, sin, cos } = Math, el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const KEYS = [{ up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', grab: ['KeyE'], jump: ['Space'], high: 'KeyR', low: 'KeyF', turn: 'KeyQ', tip: 'KeyC' }, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', grab: ['Enter', 'NumpadEnter'], jump: ['Slash'], high: 'KeyP', low: 'KeyL', turn: 'KeyO', tip: 'KeyK' }];
 const NAMES = [{ move: 'W A S D', grab: 'E', high: 'R', low: 'F', jump: 'Space', turn: 'Q', tip: 'C' }, { move: 'Arrows', grab: 'Enter', high: 'P', low: 'L', jump: '/', turn: 'O', tip: 'K' }];
-const hints = (n, where, near) => { const k = NAMES[n]; return { room: near > 1 ? [[k.grab, 'let go'], [k.high, 'up'], [k.low, 'down'], [k.turn, 'turn'], ...(near === 2 ? [[k.tip, 'tip over']] : [])] : [[k.move, 'walk'], [k.grab, near ? 'hit' : 'grab'], [k.jump, 'jump']], drive: [[k.move, 'drive'], [k.grab, 'turbo'], [k.high, 'handbrake'], [k.jump, 'horn'], [k.low, 'get out']], ropes: [[k.grab, 'hold the ropes'], [k.jump, 'horn'], [k.low, 'get out']], foot: [[k.move, 'walk'], [k.jump, 'jump'], ...(near === 1 ? [[k.grab, 'get in']] : near === 2 ? [[k.grab, 'drink tea']] : [[k.grab, 'kick the ball']])] }[where] ?? []; };
+const hints = (n, where, near) => { const k = NAMES[n]; return { room: near === 4 || near === 5 ? [[k.move, 'walk'], [k.grab, near === 4 ? 'hit' : 'pet the dog'], [k.jump, 'jump']] : near > 1 ? [[k.grab, 'let go'], [k.high, 'up'], [k.low, 'down'], [k.turn, 'turn'], ...(near === 2 ? [[k.tip, 'tip over']] : [])] : [[k.move, 'walk'], [k.grab, near ? 'hit' : 'grab'], [k.jump, 'jump']], drive: [[k.move, 'drive'], [k.grab, 'turbo'], [k.high, 'handbrake'], [k.jump, 'horn'], [k.low, 'get out']], ropes: [[k.grab, 'hold the ropes'], [k.jump, 'horn'], [k.low, 'get out']], foot: [[k.move, 'walk'], [k.jump, 'jump'], ...(near === 1 ? [[k.grab, 'get in']] : near === 2 ? [[k.grab, 'drink tea']] : [[k.grab, 'kick the ball']])] }[where] ?? []; };
 const LINES = {
   alone: ['زۆر قورسە! وەرە!', 'بە تەنها ناتوانم!', 'یارمەتیم بدە!'], both: ['یەک، دوو، سێ!', 'هەڵیگرە!', 'ئامادەی؟ با بڕۆین!'], hit: ['وای دیوارەکە!', 'ئاگات لێ بێت!', 'لای چەپ! نا، ڕاست!', 'هێواش!'],
   stuck: ['وەستە! گیری کردووە!', 'مەیڕاکێشە!', 'بگەڕێوە! بگەڕێوە!'], tumble: ['ئای پشتم!', 'خلیسکام!', 'وای دایکە!'], loaded: ['دەستت خۆش!', 'یەکی تر!', 'جێی خۆی گرت!'],
@@ -27,16 +29,17 @@ const LINES = {
   mount: ['سواربە! بڕۆین!', 'من لێدەخوڕم!'], jump: ['دەفڕین!', 'هۆووو!'], tea: ['چایەکی خۆش!', 'ئۆخەی!'], goal: ['گۆڵ! گۆڵ!'], wait: ['چاوەڕێم بکە!'], coming: ['دێین! دێین!', 'ئێستا دێین!'],
   tip: ['با ڕاستی بکەینەوە!', 'بیسوڕێنە!'], spill: ['ئاوەکە ڕژا!', 'ماسییەکە! ماسییەکە!'], rattle: ['دەستم دەلەرزێت!'],
   puffed: ['ماندوو بووم!', 'با پشوویەک بدەم!'], cannot: ['ناتوانم بەرزی بکەمەوە!', 'زۆر قورسە بۆ من!'], drift: ['وەی وەی وەی!', 'چ خلیسکانێک!'],
+  dark: ['کارەبا ڕۆیشت!', 'هیچ نابینم!'], light: ['کارەبا هاتەوە!'], rain: ['باران! باران!', 'تەڕ بووین!'], dog: ['سەگەکە! سەگەکە!'], steal: ['دزی کرد! بیگرە!', 'هۆی! ئەوە هی ئێمەیە!'], petted: ['ئای چەند جوانە!', 'سەگی باش!'], child: ['کێ لەناوەوەیە؟', 'ئەمە پێدەکەنێت!'], childout: ['دۆزیمیتەوە!', 'لێرە چی دەکەیت؟'],
   guest: ['ئاگات لێ بێت!', 'وای ماڵم وێران بوو!', 'هێواش، هێواش!', 'ئەوە زۆر گرانە!'], hello: ['بەخێربێن! سەرەتا چا بخۆنەوە!', 'سوپاس کە هاتن!'], bye: ['خوا دەستتان خۆش بکات!'],
 };
 
 const read1 = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, saved = read1('wara1'), set = { sound: 70, music: 45, picture: 'auto', keys: true, ...read1('wara1set') };
-const game = { money: saved.money || 0, stars: saved.stars || {}, perks: saved.perks || {}, paint: saved.paint || 'teal', paints: saved.paints || ['teal'], coins: saved.coins || [], xp: saved.xp || 0, goals: saved.goals || {}, looks: LOOKS.map((d, i) => cleanLook(saved.looks?.[i], d)) };
+const game = { money: saved.money || 0, stars: saved.stars || {}, perks: saved.perks || {}, paint: saved.paint || 'teal', paints: saved.paints || ['teal'], car: saved.car || 'pickup', cars: saved.cars || ['pickup'], turn: saved.turn || 0, coins: saved.coins || [], xp: saved.xp || 0, goals: saved.goals || {}, looks: LOOKS.map((d, i) => cleanLook(saved.looks?.[i], d)) };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, save = () => store('wara1', game), paintNow = (id = game.paint) => setPaint(PAINTS.find(p => p[0] === id)?.[1] ?? PAINTS[0][1]);
 const iqd = v => round(v).toLocaleString('en-US') + ' IQD', clock = s => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`, jobOf = id => JOBS.find(j => j.id === id), placeOf = j => PLACES.find(p => p.id === j.place);
 const down = new Set(), hit = new Set(), padWas = {};
 /** mode: 'solo' (a helper plays the second person), 'same' (two people here), 'host' (a friend may come), 'guest' (the friend's side). */
-let view, sim, town, helper, mode = 'solo', phase = 'home', live = false, bank = 0, time = 0, last = 0, before, now, job = JOBS[0], load = [], spent = {}, after = {}, stat = {}, busy = false;
+let view, sim, town, helper, mode = 'solo', phase = 'home', live = false, fuss = null, wet = false, thanked = false, clops = 0, bank = 0, time = 0, last = 0, before, now, job = JOBS[0], load = [], spent = {}, after = {}, stat = {}, busy = false;
 let link = null, code = '', friend = false, scene = { n: 0, what: 'home', job: null, ids: [], text: '' }, items = [], ui = {}, payNews = null, openSheet = 'home';
 /** What the two wear now: a friend brings their own look. */
 let friendLook = LOOKS[1], hostLook = LOOKS[0]; const looks = () => mode === 'guest' ? [hostLook, game.looks[0]] : mode === 'host' && friend ? [game.looks[0], friendLook] : game.looks, builds = () => looks().map(buildOf), dressUp = () => looks().forEach((l, i) => view.setLook(i, l));
@@ -47,7 +50,7 @@ const online = () => mode === 'host' || mode === 'guest', me = () => mode === 'g
 /* everything that is heard and seen for a moment also goes to the friend */
 const out = []; let seq = 0;
 const bubbles = [0, 1, 2].map(i => { const d = el('div', '', 'say p' + i); d.lang = 'ckb'; $('says').append(d); return { d, left: 0, quiet: 0 }; });
-const doers = { play, puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; b.d.textContent = text; b.left = long; b.d.classList.add('on'); play('talk', tone); } };
+const doers = { play, flash: () => view.flash(), puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; b.d.textContent = text; b.left = long; b.d.classList.add('on'); play('talk', tone); } };
 function fx(name, ...a) { doers[name](...a); if (mode === 'host') { out.push([++seq, name, ...a.map(v => typeof v === 'number' ? round(v * 100) / 100 : v)]); if (out.length > 14) out.shift(); } }
 function speak(who, kind, sure, text) { const b = bubbles[who]; if (!sure && (b.left > 0 || b.quiet > 0)) return; const l = LINES[kind]; b.quiet = 3.4; fx('say', who, text ?? l[floor(random() * l.length)], [150, 205, job.person.woman ? 290 : 175][who], text ? 2.8 : 1.9); }
 const hush = () => bubbles.forEach(b => { b.left = b.quiet = 0; b.d.classList.remove('on'); }), shakes = {};
@@ -55,11 +58,11 @@ const hush = () => bubbles.forEach(b => { b.left = b.quiet = 0; b.d.classList.re
 /* the picture of a moment, as plain numbers */
 const roomShot = () => ({ t: sim.time, z: sim.zone,
   p: sim.players.map(p => { const t = p.body.translation(), v = p.body.linvel(), it = p.item; return [t.x, t.y - .82, t.z, p.yaw, v.x, v.y, v.z, (p.ground && !p.air ? 1 : 0) + (it?.light ? 2 : 0) + (p.fix ? 4 : 0), p.stun, p.strain, p.swing || 0, it ? it.light && p.wide || it.half[0] : 0, it ? sim.items.indexOf(it) : -1, ...(it ? p.grip : [0, 0, 0]), p.fix && !p.stun ? sim.needle(p) : -1, p.build.tires ? p.breath : 1]; }),
-  i: sim.items.map(i => { const t = i.body.translation(), q = i.body.rotation(); return [t.x, t.y, t.z, q.x, q.y, q.z, q.w, i.holders.length ? 1 : 0]; }) });
+  i: sim.items.map(i => { const t = i.body.translation(), q = i.body.rotation(); return [t.x, t.y, t.z, q.x, q.y, q.z, q.w, i.holders.length ? 1 : 0]; }), ...(fuss ? { x: fuss.shot() } : {}) });
 const Y = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(), codeOf = o => o.fly ? 3 : o.hop ? 2 : o.go && !(o.dir * o.off > 9) ? 1 : 0;
 function townShot() {
   const t = town.truck, o = {}; town.things.forEach((g, i) => { if (g.kind !== 'car' && g.kind !== 'sheep' && !g.fly || abs(g.x - t.x) + abs(g.z - t.z) > (friend ? 130 : 190)) return; const f = g.fly, u = f && min(f.t, 1.2); o[i] = [f ? f.x + f.vx * u : g.x, f ? f.z + f.vz * u : g.z, g.yaw, codeOf(g), f ? f.t : g.hop || (g.scared ? 1 : 0)]; });
-  return { t: town.time, T: [t.x, t.y, t.z, t.a, t.v, t.steer, t.roll, t.pitch, t.hop, t.off ? 1 : 0, town.holding ? 1 : 0, t.ax > 1 ? 1 : 0, t.brake ? 1 : 0, t.nitro, t.w, t.boost ? 1 : 0], o, b: [town.ball.x, town.ball.y, town.ball.z], g: town.goal ? [town.goal.x, town.goal.z] : 0,
+  return { t: town.time, r: wet ? 1 : 0, T: [t.x, t.y, t.z, t.a, t.v, t.steer, t.roll, t.pitch, t.hop, t.off ? 1 : 0, town.holding ? 1 : 0, t.ax > 1 ? 1 : 0, t.brake ? 1 : 0, t.nitro, t.w, t.boost ? 1 : 0], o, b: [town.ball.x, town.ball.y, town.ball.z], g: town.goal ? [town.goal.x, town.goal.z] : 0,
     p: town.players.map(p => [p.seat ?? -1, p.x, p.y, p.z, p.yaw, p.vx, p.vy, p.vz, p.stun, p.cam, p.tip === 'car' ? 1 : p.tip === 'tea' ? 2 : 0, p.build.tires ? p.breath : 1]),
     i: town.items.map(i => { if (i.body) { const c = i.body.translation(), q = i.body.rotation(); return [1, c.x, c.y, c.z, q.x, q.y, q.z, q.w]; } const g = i.ground; qa.setFromAxisAngle(ax.set(0, 0, 1).applyAxisAngle(Y, g.a), g.turn).multiply(qb.setFromAxisAngle(Y, g.a)); return [0, g.x, g.y, g.z, qa.x, qa.y, qa.z, qa.w]; }) };
 }
@@ -71,13 +74,13 @@ function sheet(id) { openSheet = id; for (const s of sheets) $(s).hidden = s !==
 async function wipe(text, then) { if (busy) return; busy = true; live = false; engine(-1); $('wipe').firstElementChild.textContent = text; $('wipe').classList.add('on'); await new Promise(r => setTimeout(r, 480)); then(); await new Promise(r => setTimeout(r, 650)); $('wipe').classList.remove('on'); busy = false; bank = 0; }
 function begin(next, tip, list) { phase = next; items = list; scene = { n: scene.n + 1, what: next, job: job.id, ids: list.map(i => i.id), text: $('wipe').firstElementChild.textContent }; down.clear(); hit.clear(); hush(); bank = 0; tell(tip, 9); payNews = null; before = now = shot(); view.show(next, { job, items: list }); dressUp(); sheet(null); live = true; }
 let tip = '', tipLeft = 0; const tell = (text, long = 5) => { tip = text; tipLeft = long; };
-function room(level) { town = null; sim = createSim(RAPIER, level, game.perks, builds()); helper = mode === 'same' ? null : createHelper(sim, sim.players[1], sim.players[0]); for (let i = 0; i < 20; i++) sim.step([{}, {}]); }
-function goHouse() { spent = {}; stat = { knocks: 0, falls: 0, drift: 0 }; load = []; room(house(job)); begin('house', $('stage').classList.contains('touch') ? 'Carry everything out to the pickup. Turn and Tip help it through a door.' : 'Carry everything out to the pickup. Q turns what you hold, C tips it over.', sim.items); setTimeout(() => phase === 'house' && live && speak(2, 'hello', true), 1300); }
+function room(level) { town = null; fuss = null; sim = createSim(RAPIER, level, game.perks, builds()); helper = mode === 'same' ? null : createHelper(sim, sim.players[1], sim.players[0]); for (let i = 0; i < 20; i++) sim.step([{}, {}]); }
+function goHouse() { spent = {}; stat = { knocks: 0, falls: 0, drift: 0 }; load = []; room(house(job)); wet = false; { const kind = window.wara.trouble ?? surprise(job, Object.keys(game.stars).length, game.turn); if (TROUBLES[kind]) fuss = createTrouble(RAPIER, sim, kind); } begin('house', $('stage').classList.contains('touch') ? 'Carry everything out to the pickup. Turn and Tip help it through a door.' : 'Carry everything out to the pickup. Q turns what you hold, C tips it over.', sim.items); setTimeout(() => phase === 'house' && live && speak(2, 'hello', true), 1300); }
 function goTown(at = 'shop', cargo = []) {
-  sim = helper = null; if (cargo.length) stat = { ...(stat.start ?? stat), start: stat.start ?? { ...stat } }; load = cargo; town = createTown(RAPIER, { at, load: cargo.map(l => ({ ...l })), perks: game.perks, alone: lonely(), shared: mode === 'same', got: game.coins, builds: builds() }); aim(); callWait = queue.length || cargo.length ? 18 + random() * 14 : 3.5;
+  sim = helper = fuss = null; if (!cargo.length) wet = false; if (cargo.length) stat = { ...(stat.start ?? stat), start: stat.start ?? { ...stat } }; load = cargo; town = createTown(RAPIER, { at, load: cargo.map(l => ({ ...l })), perks: game.perks, alone: lonely(), shared: mode === 'same', got: game.coins, builds: builds(), car: carOf(game.car), wet }); aim(); callWait = queue.length || cargo.length ? 18 + random() * 14 : 3.5;
   begin('town', cargo.length ? 'Drive it to the workshop. If something falls off, stop beside it.' : queue.length ? `Drive to ${jobOf(queue[0]).who}.` : 'This is your town. Drive around, the phone will ring soon.', town.items);
 }
-function goShop() { room(workshop(after.load.map(l => ({ ...l })))); begin('shop', 'Carry it inside. Then hit when the pointer is green.', sim.items); }
+function goShop() { room(workshop(after.load.map(l => ({ ...l })))); wet = false; begin('shop', 'Carry it inside. Then hit when the pointer is green.', sim.items); }
 /** Where the pickup should go: home with a load, or to the customer who waits longest. */
 function aim() { if (town) town.goal = load.length ? SHOP.spot : queue.length ? lots[queue[0]].spot : null; }
 const lying = () => layOf(sim), level = () => levelOf(game.xp), mortal = n => n === 0 || !lonely();
@@ -104,7 +107,7 @@ function take(j) { if (queue.includes(j.id)) return; queue.push(j.id); fx('play'
 
 function pay() {
   const things = load.map(l => { const a = after.all.find(i => i.id === l.id), b = sim?.items.find(i => i.id === l.id); return { name: l.name, price: l.price, care: a.health, lost: !b, health: b?.health ?? 0 }; }), seconds = spent.house + spent.drive + (spent.shop || 0), r = bill(job, things, seconds), first = !(job.id in game.stars);
-  game.money += r.total; game.stars[job.id] = max(game.stars[job.id] || 0, r.stars); const goals = goalsNow({ care: r.care, lost: things.some(t => t.lost), seconds }), won = goals.filter(g => g === 3).length; goals.forEach((g, i) => { if (g > 1) game.goals[job.id] = (game.goals[job.id] || 0) | 1 << i; }); game.money += won * GOAL_PAY;
+  game.money += r.total; game.stars[job.id] = max(game.stars[job.id] || 0, r.stars); const goals = goalsNow({ care: r.care, lost: things.some(t => t.lost), seconds }), won = goals.filter(g => g === 3).length; goals.forEach((g, i) => { if (g > 1) game.goals[job.id] = (game.goals[job.id] || 0) | 1 << i; }); game.money += won * GOAL_PAY; game.turn++;
   const from = level(); gain(40 + r.stars * 30 + (job.boss ? 100 : 0) + won * 20); save(); fx('play', 'cash', 0); phase = 'pay'; const next = LEVELS.find(l => l.n > level()), came = LEVELS.filter(l => l.n > from && l.n <= level());
   const want = [!r.quick && `finish in ${clock(job.par)}`, r.care < 75 && 'arrive with 75% or more', things.some(t => t.lost) && 'lose nothing'].filter(Boolean);
   const n = PLACES.findIndex(p => p.id === job.place), all = JOBS.every(j => j.id in game.stars), was = { ...game.stars }; if (first) delete was[job.id]; const opened = first && PLACES[n + 1] && isOpen(n + 1, game.stars) && !isOpen(n + 1, was);
@@ -135,6 +138,8 @@ function calls() {
   const next = PLACES.findIndex((q, n) => !isOpen(n, game.stars)); $('hint').textContent = next > 0 ? `Help two people in ${PLACES[next - 1].name}, and ${PLACES[next].name} will call you.` : 'Choose anybody to visit them again.'; $('cash').textContent = iqd(game.money); sheet('calls');
 }
 function perks() {
+  $('cars').replaceChildren(...CARS.map(c => { const have = !c.price || game.cars.includes(c.id), on_ = game.car === c.id, b = el('button', on_ ? 'Driving' : have ? 'Drive' : iqd(c.price), have ? 's' : ''), li = el('li', null, on_ ? 'on' : ''), t = el('span'), k = el('em', c.ku); k.lang = 'ckb'; k.dir = 'rtl'; k.style.textAlign = 'start'; t.append(el('b', c.name), k, el('small', c.what)); b.disabled = on_ || !have && game.money < c.price; b.setAttribute('aria-label', `${c.name}, ${b.textContent}`);
+    b.onclick = () => { if (!have) { game.money -= c.price; game.cars.push(c.id); play('cash'); } else play(c.id === 'donkey' ? 'bray' : 'horn'); game.car = c.id; view.setCar(c.id); if (town) town.car = c; save(); perks(); }; li.append(t, b); return li; }));
   $('cash2').textContent = iqd(game.money); $('buy').replaceChildren(...PERKS.map(p => { const have = game.perks[p.id], b = el('button', have ? 'Bought' : iqd(p.price)), li = el('li'), t = el('span'); t.append(el('b', p.name), el('small', p.what)); b.disabled = have || game.money < p.price; b.setAttribute('aria-label', `${p.name}, ${b.textContent}`); b.onclick = () => { game.money -= p.price; game.perks[p.id] = true; save(); play('cash'); perks(); }; li.append(t, b); return li; }));
   $('paints').replaceChildren(...PAINTS.map(([id, hex, price, lv]) => { const locked = lv > level(), have = !locked && lv > 0 || game.paints.includes(id), b = el('button', locked ? `Lv ${lv}` : have ? '' : `${price / 1000}k`, id === game.paint ? 'on' : ''); b.style.background = hex; b.disabled = locked || !have && game.money < price; b.setAttribute('aria-label', `${id} pickup${locked ? `, comes at level ${lv}` : have ? '' : ', ' + iqd(price)}`); b.title = b.getAttribute('aria-label'); b.onclick = () => { if (!have) { game.money -= price; game.paints.push(id); play('cash'); } else play('click'); game.paint = id; paintNow(); save(); perks(); }; return b; })); 
 }
@@ -142,8 +147,8 @@ function perks() {
 const equipment = back => { $('perksBack').onclick = back; perks(); sheet('perks'); };
 
 /* home, settings, pause */
-function backdrop() { mode = 'solo'; queue.length = 0; call = null; job = JOBS[0]; load = []; sim = helper = null; town = createTown(RAPIER, { got: game.coins, alone: true }); items = []; view.show('town', { job, items: [] }); before = now = shot(); }
-function home(why) { link?.close(); link = null; friend = false; code = ''; out.length = 0; phase = 'home'; live = false; scene = { n: 0, what: 'home', job: null, ids: [], text: '' }; ui = {}; paintNow(); backdrop(); dressUp(); $('news').textContent = why || ''; $('news').hidden = !why; sheet('home'); }
+function backdrop() { mode = 'solo'; queue.length = 0; call = null; job = JOBS[0]; load = []; sim = helper = null; fuss = null; wet = false; town = createTown(RAPIER, { got: game.coins, alone: true }); items = []; view.show('town', { job, items: [] }); before = now = shot(); }
+function home(why) { link?.close(); link = null; friend = false; code = ''; out.length = 0; phase = 'home'; live = false; scene = { n: 0, what: 'home', job: null, ids: [], text: '' }; ui = {}; paintNow(); view.setCar(game.car); backdrop(); dressUp(); $('news').textContent = why || ''; $('news').hidden = !why; sheet('home'); }
 function start(m) { mode = m; queue.length = 0; call = null; load = []; job = JOBS[0]; wipe('وەرە وەرە', () => goTown()); }
 /* who you are */
 let whose = 0, chosen = () => {};
@@ -182,17 +187,17 @@ const thin = v => typeof v === 'number' ? round(v * 1000) / 1000 : Array.isArray
 function send(dt) {
   if (!link || (sendIn -= dt) > 0) return; sendIn = .045;
   if (mode === 'guest') { const a = mine(); return link.send({ v: game.looks[0], k: [a.x, a.z, a.lift, a.hold ? 1 : 0, keysOut.g, keysOut.j, keysOut.h, keysOut.a, keysOut.d, keysOut.o, a.turn, keysOut.t].map(v => round(v * 100) / 100) }); }
-  if (!friend) return; const d = { s: scene, u: ui, p: thin(now), e: out, l: live ? 1 : 0, c: game.paint, v: looks()[0], w: phase === 'pay' ? payNews : 0 }; if (JSON.stringify(d).length > 3300) { d.e = out.slice(-5); for (const k of ['o']) if (d.p[k]) d.p[k] = Object.fromEntries(Object.entries(d.p[k]).slice(0, 16).map(([i, v]) => [i, v.map(x => round(x * 100) / 100)])); } link.send(d);
+  if (!friend) return; const d = { s: scene, u: ui, p: thin(now), e: out, l: live ? 1 : 0, c: game.paint, b: game.car, v: looks()[0], w: phase === 'pay' ? payNews : 0 }; if (JSON.stringify(d).length > 3300) { d.e = out.slice(-5); for (const k of ['o']) if (d.p[k]) d.p[k] = Object.fromEntries(Object.entries(d.p[k]).slice(0, 16).map(([i, v]) => [i, v.map(x => round(x * 100) / 100)])); } link.send(d);
 }
 /** The friend's side: keep the last pictures and show them a moment later, so that they move smoothly. */
 const snaps = []; let heard = -1, shown = 0;
 function hear(m) {
   if (!m?.s || !m.p || mode !== 'guest') return;
   if (m.s.n !== scene.n && !busy) { const first = !scene.n; wipe(m.s.text || 'وەرە وەرە', () => enter(m)); if (first) heard = m.e.at(-1)?.[0] ?? 0; return; } if (m.s.n !== scene.n || busy) return;
-  if (snaps.length && m.p.t < snaps.at(-1).t) snaps.length = 0; if (m.p.t !== snaps.at(-1)?.t) snaps.push(m.p); if (snaps.length > 12) snaps.shift(); ui = m.u; if (m.v) { hostLook = cleanLook(m.v); dressUp(); } live = !!m.l; for (const [n, name, ...a] of m.e) if (n > heard) { heard = n; if (Object.hasOwn(doers, name)) doers[name](...a); }
+  if (snaps.length && m.p.t < snaps.at(-1).t) snaps.length = 0; if (m.p.t !== snaps.at(-1)?.t) snaps.push(m.p); if (snaps.length > 12) snaps.shift(); ui = m.u; if (m.v) { hostLook = cleanLook(m.v); dressUp(); } view.setCar(carOf(m.b).id); live = !!m.l; for (const [n, name, ...a] of m.e) if (n > heard) { heard = n; if (Object.hasOwn(doers, name)) doers[name](...a); }
 }
 function enter(m) {
-  scene = m.s; job = jobOf(scene.job) ?? JOBS[0]; phase = scene.what; ui = m.u; paintNow(m.c); hush(); down.clear(); snaps.length = 0; snaps.push(m.p); before = now = m.p; shown = m.p.t;
+  scene = m.s; job = jobOf(scene.job) ?? JOBS[0]; phase = scene.what; ui = m.u; paintNow(m.c); view.setCar(carOf(m.b).id); hush(); down.clear(); snaps.length = 0; snaps.push(m.p); before = now = m.p; shown = m.p.t;
   if (phase === 'pay') { showPay(m.w || { stars: 0, rows: [], want: '', news: '' }); return sheet('pay'); } items = scene.ids.map(id => job.items.find(i => i.id === id)).filter(Boolean); view.show(phase, { job, items }); hostLook = cleanLook(m.v); dressUp(); sheet(null); live = true;
 }
 
@@ -215,7 +220,7 @@ function touchPad() {
   for (const b of $('pads').children) { const c = b.dataset.key, off = () => { down.delete(c); b.classList.remove('on'); }; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); down.add(c); hit.add(c); b.classList.add('on'); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault(); }
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') $('stage').classList.add('touch'); }, true); if (matchMedia('(hover:none) and (pointer:coarse)').matches) $('stage').classList.add('touch');
 }
-const PADS = { room: ['Grab', 'Up', 'Down', 'Jump'], carry: ['Let go', 'Up', 'Down', 'Jump', 'Turn', 'Tip'], alive: ['Let go', 'Up', 'Down', 'Jump', 'Turn'], fix: ['Hit', 'Up', 'Down', 'Jump'], drive: ['Turbo', 'Drift', 'Get out', 'Horn'], ropes: ['Ropes', '', 'Get out', 'Horn'], foot: ['Kick', '', '', 'Jump'], car: ['Get in', '', '', 'Jump'], tea: ['Tea', '', '', 'Jump'] };
+const PADS = { room: ['Grab', 'Up', 'Down', 'Jump'], pet: ['Pet', 'Up', 'Down', 'Jump'], carry: ['Let go', 'Up', 'Down', 'Jump', 'Turn', 'Tip'], alive: ['Let go', 'Up', 'Down', 'Jump', 'Turn'], fix: ['Hit', 'Up', 'Down', 'Jump'], drive: ['Turbo', 'Drift', 'Get out', 'Horn'], ropes: ['Ropes', '', 'Get out', 'Horn'], foot: ['Kick', '', '', 'Jump'], car: ['Get in', '', '', 'Jump'], tea: ['Tea', '', '', 'Jump'] };
 function keys(k, p) { const j = k.jump.some(c => hit.has(c)); return { x: (down.has(k.right) - down.has(k.left)) + (p.x || 0), z: (down.has(k.down) - down.has(k.up)) + (p.z || 0), grab: k.grab.some(c => hit.has(c)) || p.grab, jump: j || p.jump, lift: ((down.has(k.high) || hit.has(k.high)) - (down.has(k.low) || hit.has(k.low))) + (p.lift || 0), hold: k.grab.some(c => down.has(c)) || p.hold, turn: down.has(k.turn) || p.turn ? 1 : 0, tip: hit.has(k.tip) || p.tip, horn: j || p.horn }; }
 /** Alone at this computer, both halves of the keyboard move the same person. */
 function mine() { const a = keys(KEYS[0], pad(0)), b = keys(KEYS[1], pad(1)); hit.clear(); return { x: a.x + b.x + stick.x, z: a.z + b.z + stick.z, grab: a.grab || b.grab, jump: a.jump || b.jump, lift: a.lift + b.lift, turn: a.turn || b.turn, tip: a.tip || b.tip, hold: a.hold || b.hold, horn: a.horn || b.horn }; }
@@ -225,11 +230,25 @@ function read() {
 }
 
 /* what happened */
+/** Is there something of the surprise to hit (4) or to pet (5) here? */
+const nearFuss = p => { const x = now.x; if (!x || !x[1] || x[0] !== 0 && x[0] !== 2 || x[8]) return 0; const [a, , c] = x[0] ? x.slice(3) : POST; return hypot(a - p[0], c - p[2]) < 1.5 ? x[0] ? 5 : 4 : 0; };
+function thank(text) { if (thanked) return void tell(text, 5); thanked = true; game.money += REWARD; gain(10); fx('play', 'coin', 0); tell(`${text} +${iqd(REWARD)}`, 5); }
+function reactFuss(e) {
+  const t = e.type, any = floor(random() * 2), k = e.kind, at = e.item && now.i[sim.items.indexOf(e.item)];
+  if (t === 'trouble') { if (k === 'child') return; tell($('stage').classList.contains('touch') ? TROUBLES[k].tip : TROUBLES[k].tip.replace('Hit the fuse box', 'Press E at the fuse box'), 9); if (k === 'rain') wet = true; if (k === 'dark') fx('play', 'dark', 0); if (k === 'dog') fx('play', 'bark', 0); speak(any, k, true); }
+  else if (t === 'spark') { fx('play', 'spark', 0); fx('puff', POST[0], 1.3, POST[2] + .2, 5, .7); fx('shake', .05); if (e.left) tell(`${e.left} more!`, 3); }
+  else if (t === 'light') { fx('play', 'light', 0); speak(any, 'light', true); if (e.n != null) thank('The light is back!'); else tell('The light is back.', 4); }
+  else if (t === 'thunder') { fx('flash'); fx('play', 'thunder', 0); if (random() < .4) speak(any, 'rain'); } else if (t === 'bark') fx('play', 'bark', 0);
+  else if (t === 'steal') { fx('play', 'bark', 0); speak(any, 'steal', true); tell(`The dog has the ${e.item.name.toLowerCase()}! Go to it and pet it with empty hands.`, 5); } else if (t === 'letgo') { fx('play', 'drop', 0); }
+  else if (t === 'petted') { fx('play', 'giggle', 0); fx('puff', now.x[3], now.x[4] + .5, now.x[5], 7, .8); speak(e.n, 'petted', true); thank('The dog is your friend now!'); }
+  else if (t === 'giggle') { fx('play', 'giggle', 0); fx('knock', sim.items.indexOf(e.item)); if (!e.item.holders.length || random() < .3) speak(e.item.holders[0]?.n ?? any, 'child'); if (e.item.holders.length) tell($('stage').classList.contains('touch') ? 'Somebody is in there! Press Tip.' : 'Somebody is in there! Press C to tip it over.', 3); else if (tipLeft <= 0) tell(`The ${e.item.name.toLowerCase()} is giggling. Pick it up!`, 3); }
+  else if (t === 'childout') { fx('play', 'giggle', 0); fx('puff', at[0], at[1], at[2], 12, 1); speak(e.item.holders[0]?.n ?? any, 'childout', true); thank('You found the child!'); } else return false; return true;
+}
 const who = e => e.item?.holders?.[0]?.n ?? floor(random() * 2);
 const cry = it => ({ hens: 'cluck', parrot: 'squawk' })[it.kind] ?? 'baa';
 function reactRoom(events) {
   for (const e of events) {
-    const n = e.item && sim.items.indexOf(e.item), at = e.item && now.i[n];
+    if (reactFuss(e) !== false) continue; const n = e.item && sim.items.indexOf(e.item), at = e.item && now.i[n];
     if (e.type === 'baa') { fx('play', cry(e.item), 0); if (random() < .4) speak(floor(random() * 2), 'animal'); }
     else if (e.type === 'grab') { fx('play', 'grab', 0); if (e.item.alive) fx('play', cry(e.item), 0); if (!e.item.light) speak(e.n, e.item.holders.length > 1 ? 'both' : 'alone'); }
     else if (e.type === 'drop' || e.type === 'slip') fx('play', 'drop', 0); else if (e.type === 'miss' || e.type === 'jump') fx('play', e.type, 0);
@@ -252,7 +271,7 @@ function reactTown(events) {
   const t = town.truck;
   for (const e of events) {
     const p = town.players[e.n];
-    if (e.type === 'horn' || e.type === 'beep') fx('play', e.type, 0); else if (e.type === 'baa') { fx('play', e.look === 'hen' ? 'cluck' : 'baa', 0); fx('shake', .06); } else if (e.type === 'ice') { fx('play', 'slide', 0); speak(1, 'ice'); } else if (e.type === 'cone') { fx('play', 'jump', 0); fx('play', 'hit', .3); speak(1, 'cone'); }
+    if (e.type === 'horn' || e.type === 'beep') fx('play', e.type === 'horn' && game.car === 'donkey' ? 'bray' : e.type, 0); else if (e.type === 'baa') { fx('play', e.look === 'hen' ? 'cluck' : 'baa', 0); fx('shake', .06); } else if (e.type === 'ice') { fx('play', 'slide', 0); speak(1, 'ice'); } else if (e.type === 'cone') { fx('play', 'jump', 0); fx('play', 'hit', .3); speak(1, 'cone'); }
     else if (e.type === 'hit') { fx('play', 'hit', min(1, e.kick / 5)); fx('knock', town.items.indexOf(e.item)); } else if (e.type === 'bump') { fx('play', 'bump', 0); fx('shake', e.hard ? .1 : .04); if (e.hard) speak(1, 'bump'); } else if (e.type === 'crash') { fx('play', 'crash', 0); fx('shake', .14); fx('puff', t.x + cos(t.a) * 3, 1, t.z - sin(t.a) * 3, 12, 2.4); speak(1, 'crash', true); }
     else if (e.type === 'jump') { fx('play', 'fly', 0); speak(1, 'jump', true); } else if (e.type === 'land') { fx('play', 'crash', 0); fx('shake', .12); fx('puff', t.x, .2, t.z, 14, 2.2); if (e.air > .6) { const won = round(e.air * 4) * 1000; game.money += won; gain(6); tell(`${e.air.toFixed(1)} seconds in the air! +${iqd(won)}`, 3); } }
     else if (e.type === 'drift') { if (load.length) stat.drift = max(stat.drift, e.long); const won = min(6, round(e.long * 2)) * 500; game.money += won; gain(4); speak(1, 'drift'); fx('play', 'coin', 0); tell(`Drift! ${e.long.toFixed(1)} seconds, +${iqd(won)}`, 2.5); }
@@ -267,7 +286,7 @@ function reactTown(events) {
 }
 function arrive() {
   if (load.length) { spent.drive = town.time; after = { load: town.load(), all: town.items.map(i => ({ id: i.id, health: i.health })) }; fx('play', 'win', 0); if (after.load.length) wipe('The workshop', goShop); else { town.goal = null; pay(); } return; }
-  job = jobOf(queue.shift()); fx('play', 'door', 0); wipe(job.who, goHouse);
+  job = jobOf(queue.shift()); thanked = false; fx('play', 'door', 0); wipe(job.who, goHouse);
 }
 
 /* the words and bars on the screen. The friend gets the same ones. */
@@ -286,9 +305,9 @@ function paper() {
   const drives = now.T && (mode === 'same' ? p.some(q => q[0] === 0) : p[me()][0] === 0); $('nitro').hidden = !drives; if (drives) { $('gas').style.width = now.T[13] * 100 + '%'; $('nitro').classList.toggle('on', !!now.T[15]); $('speed').textContent = round(abs(now.T[4]) * 5); }
   $('rope').hidden = !u.r; if (u.r) { $('power').style.width = u.r[0] + '%'; $('rope').classList.toggle('tired', !!u.r[1]); $('rope').classList.toggle('on', !!now.T?.[10]); }
   if (changed('k', u.k && u.k[0])) { $('ringing').hidden = !u.k; if (u.k) { const j = jobOf(u.k[0]); $('caller').textContent = j.who; $('callKu').textContent = j.call; $('callEn').textContent = j.say; $('callFrom').textContent = `${j.boss ? 'Big job! ' : ''}${placeOf(j).name}, ${j.items.length} things`; $('ringing').classList.toggle('boss', !!j.boss); } }
-  const mans = mode === 'same' ? [0, 1] : [me()], modes = mans.map(i => now.T ? [i, ['drive', 'ropes'][p[i][0]] ?? 'foot', p[i][10]] : [i, 'room', p[i][12] >= 0 ? items[p[i][12]]?.alive || items[p[i][12]]?.ball ? 3 : 2 : phase === 'shop' && p[i][16] >= 0 ? 1 : 0]);
+  const mans = mode === 'same' ? [0, 1] : [me()], modes = mans.map(i => now.T ? [i, ['drive', 'ropes'][p[i][0]] ?? 'foot', p[i][10]] : [i, 'room', p[i][12] >= 0 ? items[p[i][12]]?.alive || items[p[i][12]]?.ball ? 3 : 2 : phase === 'shop' && p[i][16] >= 0 ? 1 : nearFuss(p[i])]);
   if (changed('h', [modes, set.keys, mode])) [0, 1].forEach(n => { const m = modes[n], b = $('p' + (n + 1)); b.hidden = !m || !set.keys; if (m) b.replaceChildren(...hints(n, m[1], m[2]).flatMap(([k, t]) => [el('kbd', k), ` ${t} `])); });
-  { const m = modes[0], where = m[1] === 'foot' ? ['foot', 'car', 'tea'][m[2]] : m[1] === 'room' ? ['room', 'fix', 'carry', 'alive'][m[2]] : m[1]; if (changed('pads', where)) [...$('pads').children].forEach((b, i) => { b.textContent = PADS[where][i]; b.hidden = !PADS[where][i]; }); }
+  { const m = modes[0], where = m[1] === 'foot' ? ['foot', 'car', 'tea'][m[2]] : m[1] === 'room' ? ['room', 'fix', 'carry', 'alive', 'fix', 'pet'][m[2]] : m[1]; if (changed('pads', where)) [...$('pads').children].forEach((b, i) => { b.textContent = PADS[where][i]; b.hidden = !PADS[where][i]; }); }
   $('map').hidden = !now.T; if (now.T) radar(u); else $('goal').hidden = true;
 }
 const pen = $('map').getContext('2d');
@@ -315,7 +334,7 @@ function frame(t) {
     const fast = window.wara.fast || 1; bank += dt * fast; let n = 0;
     while (bank >= STEP && n++ < 7 * fast) {
       bank -= STEP; const a = phase === 'home' ? [{}, {}] : window.wara.pilot ? [window.wara.pilot(), town ? { hold: ropeMan(town) } : lonely() ? helper() : read()[1]] : read(); before = now;
-      if (phase === 'home') { town.step(a); now = shot(); continue; } if (town) { const ev = town.step(a).slice(); now = shot(); reactTown(ev); } else { const ev = sim.step(a).slice(); now = shot(); reactRoom(ev); }
+      if (phase === 'home') { town.step(a); now = shot(); continue; } if (town) { const ev = town.step(a).slice(); now = shot(); reactTown(ev); } else { const ev = (fuss ?? sim).step(a).slice(); now = shot(); reactRoom(ev); }
       if (live) phone(STEP); tipLeft -= STEP; if (!live) break;
     }
     if (n >= 7 * fast) bank = 0; k = live || phase === 'home' ? min(1, bank / STEP) : 1; if (live) ui = news();
@@ -323,11 +342,11 @@ function frame(t) {
   tune(live && openSheet === null || phase === 'home', phase !== 'town' || openSheet !== null); send(dt); if (!now || !before || !!now.T !== !!before.T || !!now.T !== (view.place === 'town')) return; now.T ? townPicture(k, dt) : roomPicture(k, dt); if (openSheet === null) paper(); talk(dt); for (const n in shakes) shakes[n] = max(0, shakes[n] - dt * 2);
 }
 function roomPicture(k, dt) {
-  const A = before, B = now, G = PLANS[phase === 'house' ? job.plan || 'house' : 'house'].guest, st = { time, ghost: job.person.ghost, intro: false, carrying: B.p.some(p => p[12] >= 0), guestTalk: bubbles[2].left, guestYaw: 0,
+  const A = before, B = now, G = PLANS[phase === 'house' ? job.plan || 'house' : 'house'].guest, st = { time, ghost: job.person.ghost, intro: false, carrying: B.p.some(p => p[12] >= 0), guestTalk: bubbles[2].left, guestYaw: 0, fuss: B.x && (A.x?.length === B.x.length && B.x.length > 3 ? B.x.map((v, i) => i < 3 || i > 6 ? v : i === 6 ? mixYaw(A.x[6], v, k) : lerp(A.x[i], v, k)) : B.x),
     items: B.i.map((b, i) => { const a = A.i[i] ?? b; return { pos: vec(a, b, 0, k), q: turn(a, b, 3, k), held: !!b[7], shake: shakes[i] || 0 }; }),
     players: B.p.map((b, i) => { const a = A.p[i], f = b[7]; return { pos: vec(a, b, 0, k), yaw: mixYaw(a[3], b[3], k), vx: b[4], vy: b[5], vz: b[6], ground: !!(f & 1), stun: b[8], strain: b[9], time, talk: bubbles[i].left, light: !!(f & 2), half: b[11], grip: null, fixing: !!(f & 4), swing: b[10] }; }) };
   B.p.forEach((b, i) => { const s = st.items[b[12]]; if (s) st.players[i].grip = new THREE.Vector3(b[13], b[14], b[15]).applyQuaternion(s.q).add(s.pos); });
-  st.guestYaw = atan2(st.players[0].pos.x - G[0], st.players[0].pos.z - G[2]); if (st.players[0].pos.y > 1.5) st.guestYaw = .3; footsteps(st.players, dt); view.drawRoom(st, dt); engine(-1); breaths(st.players, B.p.map(b => b[17]));
+  st.guestYaw = atan2(st.players[0].pos.x - G[0], st.players[0].pos.z - G[2]); if (st.players[0].pos.y > 1.5) st.guestYaw = .3; footsteps(st.players, dt); view.drawRoom(st, dt); engine(-1); rain(live && B.x?.[0] === 1 && B.x[1] ? 1 : 0); breaths(st.players, B.p.map(b => b[17]));
   B.p.forEach((b, i) => { const bar = $('fix' + i), on = live && openSheet === null && phase === 'shop' && b[16] >= 0; bar.hidden = !on; if (!on) return; const [x, y] = view.screen(st.players[i].pos.x, st.players[i].pos.y + 1.75, st.players[i].pos.z), z = B.z; bar.style.left = x * 100 + '%'; bar.style.top = y * 100 + '%'; bar.children[0].style.cssText = `left:${(.5 - z) * 100}%;width:${z * 200}%`; bar.children[1].style.left = lerp(A.p[i][16] < 0 ? b[16] : A.p[i][16], b[16], k) * 100 + '%'; });
 }
 /** A little bar over the head of somebody who is losing breath. */
@@ -335,11 +354,11 @@ function breaths(list, left) { list.slice(0, 2).forEach((p, i) => { const t = $(
 const footsteps = (list, dt) => list.forEach((p, i) => { if (live && p.ground && p.seat == null && hypot(p.vx, p.vz) > .8 && (steps[i] += dt * hypot(p.vx, p.vz)) > 1) { steps[i] = 0; play('step'); } });
 function townPicture(k, dt) {
   const a = before.T, b = now.T, m = i => lerp(a[i], b[i], k), things = {}; for (const i in now.o) { const q = now.o[i], p = before.o[i] ?? q; things[i] = [lerp(p[0], q[0], k), lerp(p[1], q[1], k), mixYaw(p[2], q[2], k), q[3], q[4]]; }
-  const eyes = mode === 'same' ? [0, 1] : [me()], st = { time, home: phase === 'home', things, eyes, cam: mixYaw(before.p[eyes[0]][9], now.p[eyes[0]][9], k), goal: now.g || null, ball: vec(before.b, now.b, 0, k).toArray(), left: { has: i => !(ui.f ?? game.coins).includes(i) }, holding: !!b[10], truck: { x: m(0), y: m(1), z: m(2), a: mixYaw(a[3], b[3], k), v: b[4], steer: m(5), roll: m(6), pitch: m(7), hop: m(8), off: !!b[9], brake: !!b[12], w: m(14) || 0, boost: !!b[15], slide: !!b[12] && abs(b[14] || 0) > 1 },
+  const eyes = mode === 'same' ? [0, 1] : [me()], donkey = view.car === 'donkey', st = { time, wet: !!now.r, home: phase === 'home', things, eyes, cam: mixYaw(before.p[eyes[0]][9], now.p[eyes[0]][9], k), goal: now.g || null, ball: vec(before.b, now.b, 0, k).toArray(), left: { has: i => !(ui.f ?? game.coins).includes(i) }, holding: !!b[10], truck: { x: m(0), y: m(1), z: m(2), a: mixYaw(a[3], b[3], k), v: b[4], steer: m(5), roll: m(6), pitch: m(7), hop: m(8), off: !!b[9], brake: !!b[12], w: m(14) || 0, boost: !!b[15], slide: !!b[12] && abs(b[14] || 0) > 1 },
     players: now.p.map((q, i) => { const p = before.p[i]; return { seat: q[0] < 0 ? null : q[0], pos: p[0] === q[0] ? vec(p, q, 1, k) : new THREE.Vector3(q[1], q[2], q[3]), yaw: mixYaw(p[4], q[4], k), vx: q[5], vy: q[6], vz: q[7], ground: q[2] < .02, stun: q[8], time, talk: bubbles[i].left }; }),
     items: now.i.map((q, i) => { const p = before.i[i]?.[0] === q[0] ? before.i[i] : q; return { inside: !!q[0], pos: vec(p, q, 1, k), q: turn(p, q, 4, k), shake: 0 }; }) };
   if (openSheet === 'choose') { const P = [9, 0, 13]; st.pick = P; st.truck.v = 0; [0, 1].forEach(i => { const me_ = i === whose; Object.assign(st.players[i], { seat: null, pos: new THREE.Vector3(P[0] + (me_ ? 0 : 1.25), 0, P[2] - (me_ ? 0 : 2.4)), yaw: me_ ? sin(time * .7) * .5 : -.2, vx: 0, vy: 0, vz: 0, ground: true, stun: 0 }); }); }
-  footsteps(st.players, dt); view.drawTown(st, dt); breaths(st.players, now.p.map(q => q[11])); $('fix0').hidden = $('fix1').hidden = true; engine(live && openSheet === null && st.players.some(p => p.seat === 0) ? abs(b[4]) : -1, b[11], b[9] ? 0 : abs(b[14] || 0), b[15]);
+  footsteps(st.players, dt); view.drawTown(st, dt); breaths(st.players, now.p.map(q => q[11])); $('fix0').hidden = $('fix1').hidden = true; rain(live && now.r ? 1 : 0); if (donkey && live && !b[1] && (clops += abs(b[4]) * dt) > 1.1) { clops = 0; play('clop'); } engine(!donkey && live && openSheet === null && st.players.some(p => p.seat === 0) ? abs(b[4]) : -1, b[11], b[9] ? 0 : abs(b[14] || 0), b[15]);
 }
 function talk(dt) {
   bubbles.forEach((b, i) => { b.left -= dt; b.quiet -= dt; if (b.left <= 0) { b.d.classList.remove('on'); return; } const p = i === 2 ? (([x, y, z]) => ({ x, y: y + 1.25, z }))(PLANS[job.plan || 'house'].guest) : now.T && now.p[i][0] === 0 ? { x: now.T[0], y: 1.9, z: now.T[2] } : view.head(i), [x, y] = view.screen(p.x, p.y + .48, p.z); const edge = (b.d.offsetWidth / 2 + 10) / $('stage').clientWidth; b.d.style.left = max(edge, min(1 - edge, x)) * 100 + '%'; b.d.style.top = max(.16, min(.95, y)) * 100 + '%'; b.d.style.marginTop = i < 2 && !$('fix' + i).hidden ? '-34px' : 0; });
@@ -354,6 +373,6 @@ on('callsBack', goOn); on('shopping', () => equipment(calls)); on('yes', () => a
 on('done', () => { if (live && phase === 'shop' && !$('done').disabled) { spent.shop = sim.time; pay(); } });
 try {
   await Promise.all([RAPIER.init(), document.fonts.load('900 40px Vazirmatn', 'شو').catch(() => {})]);
-  view = createView($('view'), $('stage')); apply(); paintNow(); backdrop(); for (const id of ['play', 'withFriends']) $(id).disabled = false; $('loading').hidden = true; dressUp(); TWO.forEach((n, i) => { $('name' + i).textContent = n; }); { const kept = read1('wara1code'); try { localStorage.removeItem('wara1code'); } catch {} const c = cleanCode(new URLSearchParams(location.search).get('code') || (Date.now() - kept[1] < 36e5 ? kept[0] : '') || ''); if (c.length === 5) { $('code').value = c; toFriends(); $('friendNews').textContent = 'Your friend invited you. Press Join.'; history.replaceState(null, '', location.pathname); } }
-  window.wara = { take: id => take(jobOf(id)), go: (what, id, cargo) => { job = jobOf(id) ?? job; what === 'house' ? goHouse() : goTown(id ?? 'shop', cargo); }, get sim() { return sim; }, get town() { return town; }, get view() { return view; }, get phase() { return phase; }, get live() { return live; }, get now() { return now; }, get code() { return code; }, get friend() { return friend; }, get load() { return load; }, set callIn(v) { callWait = v; }, game, queue }; requestAnimationFrame(frame);
+  view = createView($('view'), $('stage')); view.setCar(game.car); apply(); paintNow(); backdrop(); for (const id of ['play', 'withFriends']) $(id).disabled = false; $('loading').hidden = true; dressUp(); TWO.forEach((n, i) => { $('name' + i).textContent = n; }); { const kept = read1('wara1code'); try { localStorage.removeItem('wara1code'); } catch {} const c = cleanCode(new URLSearchParams(location.search).get('code') || (Date.now() - kept[1] < 36e5 ? kept[0] : '') || ''); if (c.length === 5) { $('code').value = c; toFriends(); $('friendNews').textContent = 'Your friend invited you. Press Join.'; history.replaceState(null, '', location.pathname); } }
+  window.wara = { take: id => take(jobOf(id)), go: (what, id, cargo) => { job = jobOf(id) ?? job; what === 'house' ? goHouse() : goTown(id ?? 'shop', cargo); }, get sim() { return sim; }, get town() { return town; }, get view() { return view; }, get phase() { return phase; }, get live() { return live; }, get now() { return now; }, get code() { return code; }, get friend() { return friend; }, get load() { return load; }, get fuss() { return fuss; }, set car(id) { game.car = id; view.setCar(id); if (town) town.car = carOf(id); }, set callIn(v) { callWait = v; }, game, queue }; requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'The game could not start in this browser. Try Chrome on a computer.'; }

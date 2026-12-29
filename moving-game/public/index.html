@@ -54,17 +54,17 @@ h2{margin:0;font-size:32px;font-weight:900;line-height:1.1}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}#pay .row{justify-content:center}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.cash{background:#2c1408;color:#ffd23c;border-radius:11px;padding:6px 12px;font-weight:900;white-space:nowrap}
 #calls{width:min(780px,calc(100vw - 36px))}#book2{display:grid;grid-template-columns:210px 1fr;gap:14px;margin-top:14px}#book2 #list{margin:0;align-content:start}#places{list-style:none;margin:0;padding:0;display:grid;gap:7px;align-content:start}#hint{margin:0;font-weight:700;flex:1;min-width:200px}#calls{padding-top:14px;padding-bottom:14px}#calls .row{margin-top:10px;align-items:center}#calls .call{min-height:0}
-#perks{width:min(700px,calc(100vw - 36px))}@media(min-width:680px){#buy{grid-template-columns:1fr 1fr}}
+#perks{width:min(700px,calc(100vw - 36px))}@media(min-width:680px){#buy,#cars{grid-template-columns:1fr 1fr}}
 .place{width:100%;min-height:52px;padding:5px 11px;display:flex;align-items:center;gap:8px;text-align:start;color:#2c1408;box-shadow:none;border:3px solid transparent}.place span{flex:1;display:grid;line-height:1.25}.place b{font-size:15px}.place em{font-style:normal;font-size:13px;text-align:start}.place i{font-style:normal;font-size:13px;font-weight:800;white-space:nowrap}.place.on{border-color:#2c1408}
 .town{background:#f3c795}.spring{background:#b9da8c}.night{background:#33427c;color:#fff}.farm{background:#f0cf62}.dry{background:#eaa873}.snow{background:#d3e4f0}.place:disabled{opacity:.5}
 h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}#paints button{width:46px;min-height:44px;padding:0;font-size:13px;color:#fff;text-shadow:0 1px 2px #000;border:3px solid #fff6e2;box-shadow:0 0 0 2px #cbb27c}#paints button.on{box-shadow:0 0 0 4px #2c1408}
 @media(max-width:680px){#book2{grid-template-columns:1fr}#places{grid-template-columns:1fr 1fr}}
-#list,#buy{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:9px}
+#list,#buy,#cars{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:9px}
 .call{width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:#f3e4bf;color:#2c1408;box-shadow:0 3px 0 #cbb27c;padding:8px 14px}
-.call span{flex:1;display:grid}.call em{font-style:normal;font-weight:700;color:#2a6aa6;text-align:start}.call small,#buy small{font-weight:500;font-size:14px;line-height:1.3}.call i{font-style:normal;color:#b87400;font-size:18px;white-space:nowrap}
+.call span{flex:1;display:grid}.call em{font-style:normal;font-weight:700;color:#2a6aa6;text-align:start}.call small,#buy small,#cars small{font-weight:500;font-size:14px;line-height:1.3}.call i{font-style:normal;color:#b87400;font-size:18px;white-space:nowrap}
 .call.new{background:#c8452f;color:#fff;box-shadow:0 4px 0 #8a2717}.call.new em{color:#ffe08a}.call.new i{color:#fff;background:#3c8f43;border-radius:10px;padding:8px 12px;font-size:16px;animation:ring 1.3s infinite}
 @keyframes ring{0%,40%,100%{transform:rotate(0)}10%,30%{transform:rotate(-6deg)}20%{transform:rotate(6deg)}}
-#buy li{display:flex;align-items:center;gap:12px;background:#f3e4bf;border-radius:13px;padding:9px 12px}#buy span{flex:1;display:grid}#buy button{white-space:nowrap;min-height:44px;font-size:15px;padding:0 14px}
+#cars em{font-style:normal;font-weight:700;color:#2a6aa6}#cars li.on{box-shadow:0 0 0 3px #2c1408}#cars{margin-top:0}#buy li,#cars li{display:flex;align-items:center;gap:12px;background:#f3e4bf;border-radius:13px;padding:9px 12px}#buy span,#cars span{flex:1;display:grid}#buy button,#cars button{white-space:nowrap;min-height:44px;font-size:15px;padding:0 14px}
 #tip{position:absolute;top:66px;left:50%;transform:translateX(-50%);background:#2c1408e6;color:#fff;border-radius:13px;padding:7px 16px;font-weight:700;max-width:min(560px,90vw);text-align:center;transition:opacity .5s}#tip.off{opacity:0}
 #items li.lost{background:#f3b3a4}#items li.lost b::after{content:" fell!"}
 #done{position:absolute;right:16px;top:66px;background:#3c8f43;box-shadow:0 4px 0 #23602a}#done:disabled{background:#8b9a86;box-shadow:0 4px 0 #66735f}
@@ -187,7 +187,9 @@ button:disabled.s{opacity:.55}#pads button:nth-child(1){grid-area:2/1}#pads butt
   <section class="card" id="perks" hidden>
     <div class="top"><h2>Equipment</h2><span class="cash" id="cash2"></span></div>
     <ul id="buy"></ul>
-    <h3>Pickup colour</h3>
+    <h3>What you drive</h3>
+    <ul id="cars"></ul>
+    <h3>Its colour</h3>
     <div id="paints"></div>
     <div class="row"><button id="perksBack">Back</button></div>
   </section>

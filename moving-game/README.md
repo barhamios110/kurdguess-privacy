@@ -36,6 +36,8 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 - Three stars: lose nothing, arrive with 75% or more, and be quick.
 - In town: 36 coins, 6 ramps, a football pitch and a tea house.
 - Money, stars, coins and equipment are saved in the browser.
+- After your first two customers a job can bring a surprise: the electricity goes (hit the fuse box three times), rain (slippery), a dog that steals small things (pet it), or a child hiding in a box (tip it over).
+- Five vehicles under "Buy equipment": old pickup, donkey cart, tractor, big truck, racing pickup.
 
 ## Who you are
 
@@ -66,6 +68,8 @@ It prints a Reverse Proxy URL such as `http://127.0.0.1:3100`. Point a site at i
 ## Files
 
 - `public/jobs.js` the customers, their things, prices and equipment (start here to change something)
+- `public/trouble.js` the surprises during a job: power cut, rain, dog, hidden child
+- `public/cars.js` what you can drive (numbers), `public/rides.js` how it looks
 - `public/level.js` the six buildings and the workshop: walls, stairs, pickup
 - `public/sim.js` the physics and rules of carrying and repairing
 - `public/map.js` the town: roads, addresses, houses, ramps, coins

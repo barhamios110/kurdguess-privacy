@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { FLOOR as F, HOUSE as H, RAMP as R, BED as B, SHOP as G, house } from './level.js';
 import { HALF, INNER, SHOP, PITCH, TEA, spokes, ring, inner, lines, discs, lots, houses, trees, ramps, coins, things, nearest, land, along } from './map.js';
-import { mat, block, slab, put, rug, cyl, ball, plaster, std, mesh, turf, makePickup, makeSheep, makeAnimal, makeCone, makeRock, makeCar, stoneMap } from './art.js';
+import { mat, block, slab, put, rug, cyl, ball, plaster, std, mesh, turf, makeSheep, makeAnimal, makeCone, makeRock, makeCar, stoneMap } from './art.js';
 const { sin, cos, PI, max, min, abs, atan2, hypot } = Math;
 const freeze = g => { g.updateMatrixWorld(true); g.traverse(o => { o.matrixAutoUpdate = false; }); return g; };
 const shine = std({ color: '#cdeaf5', emissive: '#bfe3f2', emissiveIntensity: .75, roughness: .2 }), lampOn = std({ color: '#e8a93c', emissive: '#ff9a2e', emissiveIntensity: .5, side: 2 });
@@ -39,7 +39,7 @@ export function mountains(wide = 260, env = 'town') {
 function outside(add, x0 = -6.5) {
   add(slab(80, .1, 50, K.ground, 3), 0, -.07, -4); add(slab(2.4, .06, 9.3, mat.paving, 1.6), 7.85, -.028, 1.4); add(slab(9 - x0 + 1.4, .06, 2.4, mat.paving, 1.6), (x0 - 1.4 + 9) / 2 - .4, -.029, 4.6); add(slab(24, .06, 12, mat.asphalt, 4), 21, -.026, 1); add(block(.2, .1, 12, mat.slab, .03), 9.1, -.01, 1);
   for (let i = 0; i < 4; i++) add(slab(1.6, .01, .16, mat.white), 12 + i * 3.4, .006, 5.4);
-  const car = add(makePickup(B), 0, 0, 0); if (E.window[1] > .9) for (const s of [-1, 1]) { const o = add(mesh(new THREE.ConeGeometry(1, 5, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe6a8', transparent: true, opacity: .1, depthWrite: false, side: 2 }), false), B.x1 + 5, .8, (B.z0 + B.z1) / 2 + s * .8); o.rotation.z = PI / 2; o.receiveShadow = false; }
+  if (E.window[1] > .9) for (const s of [-1, 1]) { const o = add(mesh(new THREE.ConeGeometry(1, 5, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe6a8', transparent: true, opacity: .1, depthWrite: false, side: 2 }), false), B.x1 + 5, .8, (B.z0 + B.z1) / 2 + s * .8); o.rotation.z = PI / 2; o.receiveShadow = false; }
   const ra = atan2(B.y, R.x1 - R.x0), rl = hypot(B.y, R.x1 - R.x0); for (let i = 0; i < 3; i++) { const o = add(block(rl + .08, .06, .56, mat.planks, .015), (R.x0 + R.x1) / 2, B.y / 2 - .025, R.z0 + .3 + i * .6); o.rotation.z = ra; }
   tree(add, 9.4, -6, 1.3, 1); tree(add, 19, -5, 1.4, 2); tree(add, 24, -9, 1.6, 0); tree(add, x0 - 3.1, -1, 1.15, 0); tree(add, x0 - 5.5, 3.4, .9, 1);
   if (E.flowers) for (let i = 0; i < 90; i++) { const x = x0 - 5 + (i * 137.5 % 24), z = 6 + (i * 53.7 % 5.5), o = add(ball(.07, flower(i), 8), x, .14, z); o.castShadow = false; }

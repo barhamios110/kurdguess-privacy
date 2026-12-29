@@ -1,5 +1,6 @@
 // Who calls, what they own, and what it pays. Prices are in Iraqi dinars.
 import { FLOOR as F } from './level.js';
+import { possible } from './trouble.js';
 const G = F * 2, L = 2.2;      // the top floor of the tower, the hayloft
 
 /** half: half the size in metres. light: one person can carry it. fragile: how much worse a knock is. */
@@ -157,6 +158,9 @@ export const goalsOf = job => { const i = JOBS.indexOf(job), fast = Math.round(j
   { text: 'Arrive with 90% or more', ok: s => !s.lost && s.care >= 90 },
   { text: `Finish in ${Math.floor(fast / 60)}:${String(fast % 60).padStart(2, '0')}`, ok: s => s.seconds <= fast },
   [{ text: `Bump things ${few} times at most`, ok: s => s.knocks <= few }, { text: 'Do not fall down', ok: s => !s.falls }, { text: 'Drift for one second with the load', later: true, ok: s => s.drift >= 1 }][i % 3]]; };
+
+/** The surprise of a visit, or none. done: how many customers were helped, turn: how many jobs were finished. It changes from visit to visit, and trying again keeps it. */
+export function surprise(job, done, turn) { const n = JOBS.indexOf(job) + turn; if (done < 2 || n % 5 === 4) return null; const list = possible(job); return list[(n - (n / 5 | 0)) % list.length]; }
 
 export const PERKS = [
   { id: 'care', name: 'Blankets', what: 'Knocks hurt things much less', price: 60000 },

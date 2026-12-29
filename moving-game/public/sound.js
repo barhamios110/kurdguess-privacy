@@ -24,6 +24,9 @@ const kinds = {
   talk: p => { for (let i = 0; i < 5; i++) tone(p * (1 + Math.random() * .35), p * (.85 + Math.random() * .3), .08, .13, 'sawtooth', i * .1); }, miss: () => tone(190, 150, .09, .15, 'square'),
 };
 export function play(name, arg = 0) { if (!ac || !loud) return; const n = performance.now(); if (n - (last[name] || 0) < 60) return; last[name] = n; kinds[name]?.(arg); }
+let wetness;
+/** The sound of rain, from 0 to 1. */
+export function rain(k) { if (!ac || !wetness && !k) return; if (!wetness) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); wetness = ac.createGain(); wetness.gain.value = 0; s.buffer = noise; s.loop = true; f.type = 'highpass'; f.frequency.value = 1800; s.connect(f).connect(wetness).connect(out); s.start(); } wetness.gain.setTargetAtTime(k * .09, ac.currentTime, .4); }
 let motor;
 /** The motor of the pickup. speed below 0 switches it off. */
 export function engine(speed, gas = 0, slip = 0, boost = 0) {
@@ -51,3 +54,7 @@ export function tune(on, calm) {
   }
 }
 kinds.boost = () => { hiss(600, 3800, .45, .35); tone(120, 260, .3, .2, 'sawtooth'); }; kinds.level = () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, f, .3, .22, 'triangle', i * .08)); kinds.puffed = () => { for (const w of [0, .3, .6]) tone(260 - w * 60, 170, .2, .16, 'triangle', w); };
+
+kinds.bark = () => { for (const w of [0, .2]) { tone(520, 210, .11, .26, 'sawtooth', w); tone(260, 130, .1, .2, 'square', w); } }; kinds.giggle = () => { for (let i = 0; i < 6; i++) tone(720 + (i % 2) * 190 + Math.random() * 60, 640 + (i % 2) * 150, .07, .13, 'triangle', i * .09); };
+kinds.thunder = () => { hiss(260, 45, 1.5, .8, .6); tone(70, 32, 1.3, .5); }; kinds.spark = () => { hiss(5200, 2400, .12, .5, 3); hiss(6500, 3000, .1, .35, 4); tone(120, 90, .16, .25, 'square'); }; kinds.dark = () => { tone(420, 40, .9, .3, 'sawtooth'); }; kinds.light = () => { tone(60, 420, .4, .22, 'sawtooth'); tone(880, 880, .3, .16, 'triangle', .4); };
+kinds.bray = () => { for (const w of [0, .5]) { tone(640, 900, .2, .2, 'sawtooth', w); tone(300, 190, .26, .26, 'sawtooth', w + .22); } }; kinds.clop = () => { tone(760, 420, .05, .16, 'triangle'); hiss(1600, 900, .03, .1, 3); };
