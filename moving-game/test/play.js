@@ -1,5 +1,5 @@
 // Two computer players do the whole job. Used by the tests and for tuning:  node test/play.js 200
-import R from '../public/vendor/rapier.mjs';
+import R from '../public/vendor/rapier.js';
 import { createSim } from '../public/sim.js';
 import { createHelper, feet } from '../public/helper.js';
 import { createLeader } from './leader.js';

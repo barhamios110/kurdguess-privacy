@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import RAPIER from './vendor/rapier.mjs';
+import RAPIER from './vendor/rapier.js';
 import { createSim, STEP } from './sim.js';
 import { createHelper } from './helper.js';
 import { createView, GRAN } from './view.js';

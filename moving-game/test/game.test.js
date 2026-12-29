@@ -11,7 +11,7 @@ test('two movers can finish the house', async () => {
   assert.ok(r.sim.items.every(i => i.health > 5), 'things should survive an ordinary job');
 });
 test('one mover alone cannot walk off with the sofa', async () => {
-  const { default: R } = await import('../public/vendor/rapier.mjs'); await R.init();
+  const { default: R } = await import('../public/vendor/rapier.js'); await R.init();
   const { createSim } = await import('../public/sim.js'), sim = createSim(R), [p] = sim.players, sofa = sim.items[2];
   p.body.setTranslation({ x: -3.5, y: 3.9, z: .7 }, true); for (let i = 0; i < 30; i++) sim.step([{}, {}]);
   const x0 = sofa.body.translation().x; sim.step([{ grab: true }, {}]); assert.equal(p.item, sofa);
@@ -19,7 +19,7 @@ test('one mover alone cannot walk off with the sofa', async () => {
   assert.ok(sofa.body.translation().x - x0 < 2, 'dragging alone is slow');
 });
 test('nobody leaves the world or gets a broken position', async () => {
-  const { default: R } = await import('../public/vendor/rapier.mjs'); await R.init();
+  const { default: R } = await import('../public/vendor/rapier.js'); await R.init();
   const { createSim } = await import('../public/sim.js'); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (let g = 0; g < 3; g++) { const sim = createSim(R); let a = [{}, {}];
     for (let i = 0; i < 60 * 60; i++) { if (i % 40 === 0) a = [0, 1].map(() => ({ x: rnd() * 2 - 1, z: rnd() * 2 - 1 })); sim.step(a.map(v => ({ ...v, grab: rnd() < .02, jump: rnd() < .02 }))); }
