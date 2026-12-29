@@ -3,9 +3,9 @@
 export const FLOOR = 3;                       // height of the upper floor
 export const HOUSE = { x0: -6.5, x1: 6.5, z0: -2.5, z1: 2.5 };
 export const STAIR = { x0: -0.5, x1: 4, z0: -2.5, z1: -1.1 };       // top at x0, bottom at x1
-export const BED = { x0: 10, x1: 14.3, z0: -0.55, z1: 1.55, y: 0.75 };
+export const BED = { x0: 10, x1: 15.1, z0: -0.55, z1: 1.55, y: 0.75 };
 export const RAMP = { x0: 7.8, x1: 10, z0: -0.4, z1: 1.4 };
-export const BOUNDS = { x0: -8.5, x1: 18.5, z0: -3.2, z1: 6 };
+export const BOUNDS = { x0: -8.5, x1: 19.3, z0: -3.2, z1: 6 };
 
 const box = (kind, x0, x1, y0, y1, z0, z1) => ({ kind, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2 });
 const T = .16, H = HOUSE, F = FLOOR, W2 = F + 2.5, B = BOUNDS;
@@ -14,7 +14,7 @@ const pickup = [
   box('bed', BED.x0, BED.x1, .55, BED.y, BED.z0, BED.z1),
   box('bedside', BED.x0, BED.x1, .55, 1.25, BED.z0 - .1, BED.z0),
   box('bedside', BED.x0, BED.x1, .55, 1.25, BED.z1, BED.z1 + .1),
-  box('cab', BED.x1, 16.6, .35, 1.9, BED.z0 - .1, BED.z1 + .1),
+  box('cab', BED.x1, BED.x1 + 2.3, .35, 1.9, BED.z0 - .1, BED.z1 + .1),
 ];
 const solids = [
   box('ground', -40, 40, -1, 0, -30, 30),
@@ -59,7 +59,7 @@ const wedges = [
 /** Walking routes for the helper. */
 const nodes = {
   bedroom: [-4.6, F, -.7], doorIn: [-3.5, F, -1.5], doorOut: [-2.2, F, -1.6], landing: [-1.5, F, -1.7], stairTop: [-.7, F, -1.8], stairBottom: [4.3, 0, -1.8],
-  upMid: [-1.4, F, -.2], upRight: [1.5, F, .7], hall: [5.6, 0, -1.3], frontDoor: [6, 0, .4], outside: [7.4, 0, .5], bed: [10.5, BED.y, .5], bedEnd: [13.3, BED.y, .5],
+  upMid: [-1.4, F, -.2], upRight: [1.5, F, .7], hall: [5.6, 0, -1.3], frontDoor: [6, 0, .4], outside: [7.4, 0, .5], bed: [10.5, BED.y, .5], bedEnd: [14.1, BED.y, .5],
   living: [1.5, 0, .9], kitchen: [-4.2, 0, .3], yard: [7.4, 0, 3.6], garden: [0, 0, 4], roadside: [12.8, 0, 3.1], corner: [7.3, 0, -1.7], behind: [13, 0, -1.7],
 };
 const links = [['bedroom', 'doorIn'], ['doorIn', 'doorOut'], ['doorOut', 'landing'], ['landing', 'stairTop'], ['stairTop', 'stairBottom'], ['landing', 'upMid'], ['upMid', 'upRight'], ['stairBottom', 'hall'], ['hall', 'frontDoor'], ['frontDoor', 'outside'], ['outside', 'bed'], ['bed', 'bedEnd'], ['frontDoor', 'living'], ['living', 'kitchen'], ['outside', 'yard'], ['yard', 'garden'], ['yard', 'roadside'], ['outside', 'corner'], ['corner', 'behind']];
@@ -83,5 +83,5 @@ const shopHidden = [
   { who: 'all', ...box('', G.x0 - 1, G.x0, 0, 9, G.z0, 6) }, { who: 'all', ...box('', B.x1, B.x1 + 1, 0, 9, G.z0, 6) },
   { who: 'all', ...box('', G.x0, B.x1, 0, 9, G.z0 - 1, G.z0) }, { who: 'all', ...box('', G.x0, B.x1, 0, 9, 4.6, 5.6) },
 ];
-const shopNodes = { far: [-5, 0, 0], mid: [-1, 0, 0], near: [3.5, 0, .5], outside: [7.4, 0, .5], bed: [10.5, BED.y, .5], bedEnd: [13.3, BED.y, .5], roadside: [12.8, 0, 3.1], corner: [7.3, 0, -1.7], behind: [13, 0, -1.7], yard: [7.4, 0, 3.4] };
+const shopNodes = { far: [-5, 0, 0], mid: [-1, 0, 0], near: [3.5, 0, .5], outside: [7.4, 0, .5], bed: [10.5, BED.y, .5], bedEnd: [14.1, BED.y, .5], roadside: [12.8, 0, 3.1], corner: [7.3, 0, -1.7], behind: [13, 0, -1.7], yard: [7.4, 0, 3.4] };
 export const workshop = items => ({ place: 'shop', solids: shopSolids, hidden: shopHidden, wedges: wedges.filter(w => w.kind === 'ramp'), nodes: shopNodes, links: [['far', 'mid'], ['mid', 'near'], ['near', 'outside'], ['outside', 'bed'], ['bed', 'bedEnd'], ['outside', 'yard'], ['yard', 'roadside'], ['outside', 'corner'], ['corner', 'behind']], jumps, goal: MAT, fix: true, starts: [[8.2, 0, 2.6], [9.2, 0, 3.1]], items });

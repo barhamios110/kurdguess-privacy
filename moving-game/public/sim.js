@@ -70,7 +70,8 @@ export function createSim(R, L, perks = {}) {
         if (it.holders.some(h => h.grip.every((v, i) => abs(v - grip[i]) < .01))) continue;
         const g = rotate(q, grip), x = b.x + g[0] - t.x, y = b.y + g[1] - t.y, z = b.z + g[2] - t.z, d = hypot(x, z);
         if (y > 1.1 || y < -1.7 || d > REACH) continue;
-        const away = (x * w[0] + z * w[2]) > .1 ? .5 : 0;   // do not reach through the item
+        const side = it.half[a] < max(...it.half) * .62 ? .45 : 0;   // long things are held at the ends
+        const away = side + ((x * w[0] + z * w[2]) > .1 ? .5 : 0);   // do not reach through the item
         if (!best || d + away < best.d) best = { it, grip, d: d + away };
       }
     }

@@ -9,7 +9,7 @@ export function createLeader(sim, plan) {
   let job = 0, path = null, wait = 0, slow = 0, back = 0, idle = 0, age = 0, late = 0;
   const order = (plan ?? (shop ? shopPlan() : housePlan())).map(([id, x, z]) => ({ it: sim.items.find(i => i.id === id), x, z }));
   function shopPlan() { return [...sim.items].sort((a, b) => a.body.translation().x - b.body.translation().x).map((it, i, all) => [it.id, -5.2 + i * 7 / all.length, i % 2 ? 1.1 : -1]); }
-  function housePlan() { const big = sim.items.filter(i => !i.light), small = sim.items.filter(i => i.light); return [...big.map((it, i) => [it.id, 12.9 - i * 1.25, .5]), ...small.map((it, i) => [it.id, 12.2 - i * .7, .5])]; }
+  function housePlan() { const big = sim.items.filter(i => !i.light), small = sim.items.filter(i => i.light); return [...big.map((it, i) => [it.id, 13.7 - i * 1.4, .5]), ...small.map((it, i) => [it.id, 12.2 - i * .7, .5])]; }
   return () => {
     let now = order[job]; if (!now && wait < -60) now = order.find(o => !o.it.loaded);
     const me = feet(boss); let a = {}; wait--;
@@ -29,7 +29,7 @@ export function createLeader(sim, plan) {
       } else if (!shop && leaveBed(me)) a = leaveBed(me);
       else {
         path = null; const g = sim.findGrip(boss), heavy = !now.it.light, at = hypot(c.x - me[0], c.z - me[2]);
-        const y = c.y > 2.9 ? 3 : c.x > 9.8 && c.x < 14.6 && c.z > -.7 && c.z < 1.7 ? .75 : 0, goal = [c.x + (heavy ? dir * (wide(now.it) + .6) : 0), y, c.z]; if (shop && y === .75) goal[0] = Math.min(goal[0], 13.9);
+        const y = c.y > 2.9 ? 3 : c.x > 9.8 && c.x < 15.4 && c.z > -.7 && c.z < 1.7 ? .75 : 0, goal = [c.x + (heavy ? dir * (wide(now.it) + .6) : 0), y, c.z]; if (shop && y === .75) goal[0] = Math.min(goal[0], 14.7);
         if (g?.it === now.it && wait < 0 && (heavy ? idle++ > 300 || hypot(goal[0] - me[0], goal[2] - me[2]) < .4 : at < 1.4)) { a = { grab: true }; wait = 60; idle = 0; } else a = walk(me, goal);
       }
     } else if (shop) {

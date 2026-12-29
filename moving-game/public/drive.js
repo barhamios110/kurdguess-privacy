@@ -5,7 +5,7 @@ const { sin, cos, min, max, abs, hypot, sign, PI } = Math;
 const clamp = (v, a, b) => min(b, max(a, v));
 export const HALF = 4.3;                                  // half the width of the road
 /** The point of the pickup that the position on the road means. */
-export const PIVOT = [13, 0, (BED.z0 + BED.z1) / 2];
+export const PIVOT = [13.4, 0, (BED.z0 + BED.z1) / 2];
 const random = seed => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 /** A winding road that never crosses itself, as a point every 2 metres. a: direction, 0 is along x. */
@@ -101,7 +101,7 @@ export function createDrive(R, job, load, perks = {}) {
       } else if (it.ground) {
         const g = it.ground, flat = min(...it.half); g.vy -= 9.81 * STEP; g.x += g.vx * STEP; g.y += g.vy * STEP; g.z += g.vz * STEP; g.turn += g.spin * STEP;
         const rest = it.half[1]; if (g.y < rest) { g.y = rest; if (g.vy < -2) { g.vy *= -.3; say('thud', { item: it }); } else g.vy = 0; for (const k of ['vx', 'vz', 'spin']) g[k] *= .93; if (hypot(g.vx, g.vz) < .3) { g.spin = 0; g.turn = Math.round(g.turn / (2 * PI)) * 2 * PI; } }
-        const d = hypot(g.x - t.x, g.z - t.z); it.near = d < 8 && abs(t.v) < .8 ? it.near + STEP : 0; it.far = d;
+        const d = hypot(g.x - t.x, g.z - t.z); it.near = d < 12 && abs(t.v) < .8 ? it.near + STEP : 0; it.far = d;
         if (it.near > 1) { it.near = 0; it.ground = null; reload(it); say('back', { item: it }); }
       }
     }

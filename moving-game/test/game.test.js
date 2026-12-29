@@ -49,6 +49,6 @@ test('every way through the house and the workshop is known, and roads do not cr
   for (const j of JOBS) { const { pts } = makeRoad(j.id.length * 31 + j.road, j.road); for (let i = 0; i < pts.length; i++) for (let k = i + 12; k < pts.length; k++) assert.ok(Math.hypot(pts[i].x - pts[k].x, pts[i].z - pts[k].z) > HALF * 2 + 6, `${j.id} ${i} ${k}`); }
 });
 test('the bill: lost things pay nothing, three stars need care and speed', () => {
-  const t = [{ price: 10000, health: 100, care: 90 }, { price: 20000, health: 50, care: 50 }]; assert.deepEqual(bill({ par: 100 }, t, 50), { pay: 20000, tip: 5000, total: 25000, stars: 3, care: 70, quick: true });
+  const t = [{ price: 10000, health: 100, care: 90 }, { price: 20000, health: 50, care: 70 }]; assert.deepEqual(bill({ par: 100 }, t, 50), { pay: 20000, tip: 5000, total: 25000, stars: 3, care: 80, quick: true });
   assert.equal(bill({ par: 100 }, [t[0], { ...t[1], lost: true }], 200).total, 10000); assert.equal(bill({ par: 9 }, [{ ...t[0], lost: true }], 1).total, 0);
 });

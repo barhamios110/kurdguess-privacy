@@ -53,16 +53,39 @@ export const ball = (r, m, a = 24) => mesh(new THREE.SphereGeometry(r, a, a * .7
 /* ---- things to carry ---- */
 export function makeItem(it) {
   const g = new THREE.Group(), [x, y, z] = it.half;
-  if (it.id === 'box') {
+  const kind = it.kind;
+  if (kind === 'box') {
     g.add(block(x * 2, y * 2, z * 2, mat.cardboard, .025)); put(block(x * 2 + .008, .008, .1, mat.tape, .002), 0, y, 0, g); put(block(.004, .16, .1, mat.tape, .001), x + .002, y - .08, 0, g); put(block(.004, .16, .1, mat.tape, .001), -x - .002, y - .08, 0, g);
     const label = paint(256, 160, (c, w, h) => { c.fillStyle = '#f7f1e2'; c.fillRect(0, 0, w, h); c.fillStyle = '#a32020'; c.font = '900 58px Vazirmatn'; c.textAlign = 'center'; c.fillText('شووشە!', w / 2, 76); c.font = '700 34px Vazirmatn'; c.fillText('بە هێواشی', w / 2, 128); });
     for (const s of [1, -1]) { const l = put(mesh(new THREE.PlaneGeometry(.34, .21), std({ map: label }), false), 0, -.03, s * (z + .003), g); if (s < 0) l.rotation.y = PI; }
-  } else if (it.id === 'fridge') {
+  } else if (kind === 'fridge') {
     const body = new THREE.MeshPhysicalMaterial({ color: '#a9d8c5', roughness: .3, clearcoat: .5 });
     put(block(x * 2, y * 2, z * 2 - .08, body, .07), 0, 0, -.04, g); put(block(x * 2 - .1, y * 2 - .14, .02, mat.white, .01), 0, 0, z - .075, g);
     g.doors = [[.52, y - .3], [1.08, -y + .59]].map(([h, cy]) => { const hinge = put(new THREE.Group(), -x + .02, cy, z - .07, g), d = put(block(x * 2 - .04, h, .07, body, .03), x - .02, 0, .035, hinge); put(block(.035, h * .5, .04, mat.chrome, .015), x * .72, 0, .055, d); return hinge; });
     for (const [mx, my, c] of [[-.12, .1, '#d6322d'], [.05, .22, '#f2b51f'], [-.02, -.04, '#2d62b8']]) put(block(.09, .07, .012, std({ color: c, roughness: .4 }), .005), x - .02 + mx, my, .076, g.doors[1]);
     for (const [k, c] of [[-.2, '#e2582a'], [0, '#6aa636'], [.18, '#e9c02e']]) put(ball(.075, std({ color: c, roughness: .5 }), 12), k, -.2, z - .06, g);
+  } else if (kind === 'tv') {
+    put(block(x * 2, y * 2 - .08, .06, mat.rubber, .02), 0, .04, 0, g); const s = paint(256, 160, (c, w, h) => { const k = c.createLinearGradient(0, 0, w, h); k.addColorStop(0, '#12324a'); k.addColorStop(1, '#3d86a8'); c.fillStyle = k; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd23c'; c.beginPath(); c.arc(180, 60, 26, 0, 7); c.fill(); c.fillStyle = '#1d5a3c'; c.beginPath(); c.moveTo(0, h); c.lineTo(80, 70); c.lineTo(150, h); c.fill(); c.beginPath(); c.moveTo(90, h); c.lineTo(180, 92); c.lineTo(w, h); c.fill(); });
+    put(mesh(new THREE.PlaneGeometry(x * 2 - .08, y * 2 - .16), std({ map: s, roughness: .15, emissive: '#ffffff', emissiveMap: s, emissiveIntensity: .35 }), false), 0, .04, .032, g); put(block(.5, .03, z * 2, mat.rubber, .012), 0, -y + .015, 0, g); put(block(.08, .08, .05, mat.rubber, .01), 0, -y + .05, 0, g);
+  } else if (kind === 'vase') {
+    const blue = paint(256, 256, (c, w, h) => { c.fillStyle = '#f6f3ea'; c.fillRect(0, 0, w, h); c.strokeStyle = c.fillStyle = '#1f57a8'; c.lineWidth = 6; for (const yy of [30, 60, 200, 230]) { c.beginPath(); c.moveTo(0, yy); c.lineTo(w, yy); c.stroke(); } for (let i = 0; i < 4; i++) { const cx = 32 + i * 64; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(cx + cos(k * 1.047) * 15, 130 + sin(k * 1.047) * 24, 8, 14, k * 1.047, 0, 7); c.fill(); } c.fillStyle = '#d8a531'; c.beginPath(); c.arc(cx, 130, 7, 0, 7); c.fill(); c.fillStyle = '#1f57a8'; } });
+    g.add(mesh(new THREE.LatheGeometry([[0, -y], [.11, -y], [.13, -y + .04], [.2, -.06], [.17, .1], [.08, .2], [.08, .26], [.13, y]].map(p => new THREE.Vector2(...p)), 36), new THREE.MeshPhysicalMaterial({ map: blue, roughness: .15, clearcoat: 1, side: 2 })));
+  } else if (kind === 'shelf') {
+    put(block(x * 2, y * 2, .03, mat.dark, .01), 0, 0, -z + .015, g); for (const s of [-1, 1]) put(block(.05, y * 2, z * 2, mat.wood, .012), s * (x - .025), 0, 0, g); const cols = ['#b8382e', '#2f62a0', '#e0a52e', '#3f7f52', '#f0e5cc', '#6d3d73'];
+    for (let i = 0; i < 5; i++) { const sy = -y + .04 + i * (y * 2 - .08) / 4; put(block(x * 2 - .06, .045, z * 2 - .01, mat.wood, .01), 0, sy, 0, g); if (i < 4) for (let bx = -x + .1, k = i * 3; bx < x - .12; k++) { const w = .04 + (k * 7 % 5) * .009, h = .25 + (k * 5 % 7) * .013; put(block(w, h, .22, std({ color: cols[k % 6] }), .006), bx, sy + .025 + h / 2, -.02, g); bx += w + .006; } }
+  } else if (kind === 'table') {
+    put(block(x * 2, .07, z * 2, mat.wood, .03), 0, y - .035, 0, g); put(block(x * 2 - .2, .1, z * 2 - .2, mat.dark, .02), 0, y - .12, 0, g); for (const i of [-1, 1]) for (const k of [-1, 1]) put(cyl(.05, .032, y * 2 - .08, mat.wood, 12), i * (x - .12), -.04, k * (z - .1), g); put(rug(x * 1.1, z * 2.02, '#f3e2c0', '#b8382e'), 0, y + .004, 0, g);
+  } else if (kind === 'washer') {
+    put(block(x * 2, y * 2, z * 2 - .04, new THREE.MeshPhysicalMaterial({ color: '#f1f1ec', roughness: .3, clearcoat: .4 }), .04), 0, 0, -.02, g); const r = put(mesh(new THREE.TorusGeometry(.2, .032, 12, 32), mat.chrome), 0, -.06, z - .03, g), d = put(cyl(.185, .185, .03, mat.glass, 28), 0, -.06, z - .035, g); d.rotation.x = PI / 2; put(block(x * 2 - .1, .1, .02, std({ color: '#c9d2d6' }), .008), 0, y - .1, z - .035, g); const kn = put(cyl(.035, .035, .04, mat.chrome, 16), .2, y - .1, z - .02, g); kn.rotation.x = PI / 2; put(block(.07, .12, .01, std({ color: '#c22d6b' }), .004), -.05, -.12, z - .015, g).rotation.z = .5;
+  } else if (kind === 'carpet') {
+    const m = std({ map: kilim('#8f1d2f', '#1c3f63'), roughness: 1 }), r = put(cyl(y, y, x * 2, m, 28), 0, 0, 0, g); r.rotation.z = PI / 2; for (const s of [-1, 1]) for (let i = 1; i < 4; i++) { const t = put(mesh(new THREE.TorusGeometry(y * i / 4, .012, 6, 24), std({ color: i % 2 ? '#f3e2c0' : '#1c3f63' }), false), s * (x + .002), 0, 0, g); t.rotation.y = PI / 2; } for (const s of [-.6, .6]) { const t = put(mesh(new THREE.TorusGeometry(y + .008, .014, 8, 28), mat.tape), s * x, 0, 0, g); t.rotation.y = PI / 2; }
+  } else if (kind === 'mirror') {
+    const gold = std({ color: '#d9a83a', metalness: .8, roughness: .28 }); put(block(x * 2, y * 2, z * 2 - .06, gold, .04), 0, 0, -.02, g); put(block(x * 2 - .2, y * 2 - .2, .02, std({ color: '#dfeef5', metalness: 1, roughness: .04, envMapIntensity: 2.2 }), .01), 0, 0, z - .045, g); for (const i of [-1, 1]) for (const k of [-1, 1]) put(ball(.07, gold, 16), i * (x - .05), k * (y - .05), z - .07, g); put(ball(.1, gold, 18), 0, y - .05, z - .08, g);
+  } else if (kind === 'piano') {
+    const b = new THREE.MeshPhysicalMaterial({ color: '#2a1410', roughness: .2, clearcoat: 1, clearcoatRoughness: .1 }); put(block(x * 2, y * 2, z * 1.1, b, .03), 0, 0, -z * .45, g); put(block(x * 2, .07, z * 2, b, .025), 0, -.06, 0, g); put(block(x * 2 - .12, .035, .17, mat.white, .008), 0, -.012, z - .11, g); for (let i = 0; i < 14; i++) if (![2, 6, 9, 13].includes(i)) put(block(.03, .03, .1, mat.rubber, .004), -x + .13 + i * .1, .015, z - .15, g); for (const s of [-1, 1]) { put(block(.08, y - .1, .08, b, .02), s * (x - .06), -y + (y - .1) / 2, z - .06, g); const c = put(cyl(.018, .018, .16, mat.chrome, 10), s * .45, .3, .04, g); put(cyl(.03, .02, .03, mat.chrome, 10), s * .45, .39, .04, g); } put(block(.4, .26, .015, std({ color: '#f4ead2' }), .004), 0, .16, .06, g).rotation.x = -.2; for (const s of [-1, 1]) put(block(.07, .02, .09, mat.chrome, .008), s * .07, -y + .06, 0, g);
+  } else if (kind === 'lion') {
+    const gold = std({ color: '#e2ae3a', metalness: .85, roughness: .24 }), mane = std({ color: '#b97e1e', metalness: .8, roughness: .4 }); put(block(x * 2, .14, z * 2, std({ color: '#6b1f2a', roughness: .3 }), .03), 0, -y + .07, 0, g); const bd = put(mesh(new THREE.CapsuleGeometry(.17, .42, 8, 20), gold), -.05, .0, 0, g); bd.rotation.z = PI / 2 + .12; for (const [lx, lz] of [[-.32, -.1], [-.32, .1], [.2, -.1], [.2, .1]]) { put(cyl(.06, .05, .36, gold, 12), lx, -y + .3, lz, g); put(ball(.07, gold, 12), lx + .03, -y + .17, lz, g).scale.y = .6; }
+    const hd = put(new THREE.Group(), .32, .22, 0, g); for (let i = 0; i < 11; i++) { const a = i * PI * 2 / 11; put(ball(.1, mane, 12), -.05, sin(a) * .16, cos(a) * .15, hd); } put(ball(.17, gold, 20), .02, 0, 0, hd); put(ball(.09, gold, 16), .15, -.04, 0, hd); put(ball(.03, mat.rubber, 10), .23, -.01, 0, hd); for (const s of [-1, 1]) { put(ball(.022, mat.rubber, 10), .15, .07, s * .075, hd); put(ball(.045, gold, 10), -.01, .17, s * .11, hd); } const tl = put(mesh(new THREE.TorusGeometry(.14, .025, 8, 16, PI * 1.1), gold), -.42, .12, 0, g); tl.rotation.z = .4; put(ball(.055, mane, 10), -.53, .2, 0, g);
   } else {
     const f = std({ map: fabric('#c2412f'), roughness: .95 }), f2 = std({ map: fabric('#d35a3c'), roughness: .95 });
     put(block(x * 2 - .1, .26, z * 2 - .06, f, .07), 0, -y + .22, 0, g); put(block(x * 2 - .16, .56, .24, f, .11), 0, .1, -z + .14, g);
@@ -74,7 +97,7 @@ export function makeItem(it) {
 
 /* ---- the pickup ---- */
 export function makePickup(B) {
-  const g = new THREE.Group(), c = mat.paintCar, zc = (B.z0 + B.z1) / 2, w = B.z1 - B.z0 + .2, L = B.x1 - B.x0, mid = (B.x0 + B.x1) / 2;
+  const g = new THREE.Group(), wheels = g.wheels = [], c = mat.paintCar, zc = (B.z0 + B.z1) / 2, w = B.z1 - B.z0 + .2, L = B.x1 - B.x0, mid = (B.x0 + B.x1) / 2;
   put(slab(L, .1, w - .2, std({ color: '#5d6a6c', metalness: .5, roughness: .5 })), mid, B.y - .05, zc, g); for (let i = 0; i < 12; i++) put(block(L - .1, .012, .05, mat.metal, .005), mid, B.y + .004, B.z0 + .1 + i * (w - .4) / 11, g);
   for (const s of [-1, 1]) { put(block(L, .74, .1, c, .035), mid, .9, zc + s * (w / 2 - .05), g); put(block(L + .02, .05, .13, mat.chrome, .02), mid, 1.27, zc + s * (w / 2 - .05), g); }
   put(block(2.5, .62, w, c, .14), B.x1 + 1.3, .86, zc, g); put(block(1.45, .8, w - .14, c, .2), B.x1 + .76, 1.5, zc, g);
@@ -82,14 +105,14 @@ export function makePickup(B) {
   put(block(.16, .2, w + .06, mat.chrome, .06), B.x1 + 2.6, .56, zc, g); put(block(.06, .24, w - .8, mat.rubber, .02), B.x1 + 2.55, .9, zc, g);
   for (const s of [-1, 1]) { const l = put(cyl(.13, .13, .08, std({ color: '#fff3cf', emissive: '#ffdf9a', emissiveIntensity: .5 })), B.x1 + 2.56, .92, zc + s * (w / 2 - .24), g); l.rotation.z = PI / 2; put(block(.05, .2, .1, std({ color: '#c02a20', emissive: '#7a0d08' }), .02), B.x0 - .01, .9, zc + s * (w / 2 - .05), g);
     put(block(.1, .18, .14, c, .03), B.x1 + 1.35, 1.36, zc + s * (w / 2 + .1), g);
-    for (const x of [B.x0 + 1.05, B.x1 + 1.85]) { const t = put(cyl(.42, .42, .26, mat.rubber, 28), x, .42, zc + s * (w / 2 - .06), g); t.rotation.x = PI / 2; const h = put(cyl(.23, .23, .275, mat.metal, 18), x, .42, zc + s * (w / 2 - .06), g); h.rotation.x = PI / 2; } }
+    for (const x of [B.x0 + 1.05, B.x1 + 1.85]) { const t = put(cyl(.42, .42, .26, mat.rubber, 28), x, .42, zc + s * (w / 2 - .06), g); t.rotation.x = PI / 2; const h = put(cyl(.23, .23, .275, mat.metal, 18), x, .42, zc + s * (w / 2 - .06), g); h.rotation.x = PI / 2; const nut = put(new THREE.Group(), x, .42, zc + s * (w / 2 - .06), g); nut.add(t, h); t.position.set(0, 0, 0); h.position.set(0, 0, 0); for (let i = 0; i < 5; i++) { const q = i * 1.257; put(ball(.028, mat.rubber, 8), cos(q) * .13, sin(q) * .13, s * .14, nut); } wheels.push(nut); } }
   const cols = ['#d6322d', '#f2b51f', '#2f9e4f', '#f5efe3']; for (let i = 0; i < 15; i++) { const z = B.z0 + .1 + i * (w - .4) / 14; put(block(.03, .15, .07, std({ color: cols[i % 4] }), .012), B.x1 + 1.49, 1.79 - .06, z, g); }   // the fringe every proud driver has
   return g;
 }
 
 /* ---- people ---- */
 const skin = '#d99a6c';
-export function makePerson({ shirt, trousers, sash, hair = '#2a1a12', cap, moustache, round = 1, woman }) {
+export function makePerson({ shirt, trousers, sash, hair = '#2a1a12', cap, moustache, round = 1, woman, scarf = '#f1ece0' }) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const S = std({ color: skin, roughness: .6 }), T = std({ map: fabric(trousers) }), C = std({ map: fabric(shirt) }), H = std({ color: hair, roughness: .8 }), shoe = std({ color: '#3a241a', roughness: .5 }), ink = std({ color: '#1a0f0a', roughness: .3 }), eye = std({ color: '#fffdf6', roughness: .25 });
   const seat = put(ball(.235, T), 0, .5, 0, body); seat.scale.set(1.08 * round, .86, 1);
@@ -101,7 +124,7 @@ export function makePerson({ shirt, trousers, sash, hair = '#2a1a12', cap, moust
   const brows = [-1, 1].map(s => { const b = put(block(.1, .026, .03, H, .012), s * .092, .155, .222, head); b.rotation.z = -s * .08; return b; });
   const mouth = put(ball(.036, std({ color: '#6b1f1a' }), 14), 0, -.115, .222, head); mouth.scale.set(1.2, .4, .4);
   if (moustache) for (const s of [-1, 1]) { const m = put(mesh(new THREE.CapsuleGeometry(.026, .075, 4, 10), H), s * .05, -.075, .248, head); m.rotation.z = PI / 2 - s * .3; }
-  if (woman) { const sc = std({ map: fabric('#f1ece0') }), h = put(ball(.29, sc, 28), 0, .05, -.055, head); h.scale.set(1, 1.05, .93); const v = put(ball(.25, sc), 0, -.23, -.07, head); v.scale.set(1.2, .8, .9); }
+  if (woman) { const sc = std({ map: fabric(scarf) }), h = put(ball(.29, sc, 28), 0, .05, -.055, head); h.scale.set(1, 1.05, .93); const v = put(ball(.25, sc), 0, -.23, -.07, head); v.scale.set(1.2, .8, .9); }
   else if (cap) { const m = std({ map: fabric(cap) }), top = put(mesh(new THREE.SphereGeometry(.262, 28, 14, 0, PI * 2, 0, PI * .375), m), 0, .05, -.005, head); top.scale.y = .92; const p = put(cyl(.17, .17, .022, m, 28), 0, .165, .185, head); p.scale.set(1, 1, .9); p.rotation.x = -.08; put(mesh(new THREE.SphereGeometry(.253, 24, 12, 0, PI * 2, PI * .3, PI * .3), H), 0, .03, -.035, head).scale.set(1.01, 1, .95); }
   else { put(mesh(new THREE.SphereGeometry(.262, 28, 14, 0, PI * 2, 0, PI * .42), H), 0, .055, -.03, head).rotation.x = -.18; for (let i = 0; i < 6; i++) put(ball(.075, H, 12), (i - 2.5) * .068, .235 - abs(i - 2.5) * .014, .085, head); put(mesh(new THREE.SphereGeometry(.256, 24, 12, 0, PI * 2, PI * .3, PI * .35), H), 0, .03, -.04, head); }
   const limb = (m, r) => { const o = mesh(new THREE.CylinderGeometry(r, r, 1, 12), m); root.add(o); return o; };
@@ -111,7 +134,7 @@ export function makePerson({ shirt, trousers, sash, hair = '#2a1a12', cap, moust
   return { root, body, head, eyes, brows, mouth, arms, legs, stars, chest, seat, walk: 0, look: 0, round, sq: 0, wasAir: false, tip: 0 };
 }
 const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-function between(o, p, q) { d.subVectors(q, p); const l = d.length() || .001; o.position.addVectors(p, q).multiplyScalar(.5); o.scale.set(1, l, 1); o.quaternion.setFromUnitVectors(up, d.multiplyScalar(1 / l)); }
+export function between(o, p, q) { d.subVectors(q, p); const l = d.length() || .001; o.position.addVectors(p, q).multiplyScalar(.5); o.scale.set(1, l, 1); o.quaternion.setFromUnitVectors(up, d.multiplyScalar(1 / l)); }
 
 /**
  * Moves one person. s: { pos: feet, yaw, vx, vz, vy, ground, stun, strain, hands: [left, right] in world space or null, time, talk }
@@ -146,3 +169,16 @@ export function posePerson(m, s, dt) {
     b.copy(a).add(h).multiplyScalar(.5); b.x += r.s * sag * .75; b.y -= sag * .6; r.elbow.position.copy(b); const e = b.clone(), p = a.clone(); between(r.up, p, e); between(r.low, e, h);
   });
 }
+
+/* ---- on the road ---- */
+const wool = std({ color: '#f3ecdf', roughness: 1 }), face = std({ color: '#3b2f2a', roughness: .8 });
+export function makeSheep() {
+  const g = new THREE.Group(); for (const [x, y, z, r] of [[0, .62, 0, .34], [.24, .66, 0, .27], [-.26, .64, 0, .28], [0, .82, .06, .24], [.05, .6, .18, .24], [-.05, .6, -.18, .24]]) put(ball(r, wool, 14), x, y, z, g);
+  const h = g.head = put(new THREE.Group(), .5, .8, 0, g); put(ball(.15, face, 14), .04, 0, 0, h).scale.set(1.25, 1, .85); put(ball(.13, wool, 12), -.04, .11, 0, h); for (const s of [-1, 1]) { put(ball(.05, face, 8), -.03, .04, s * .16, h).scale.set(.6, .5, 1.6); const e = put(ball(.032, mat.white, 10), .13, .05, s * .08, h); put(ball(.017, mat.rubber, 8), .025, 0, s * .012, e); }
+  g.legs = [[.2, .14], [.2, -.14], [-.2, .14], [-.2, -.14]].map(([x, z]) => put(cyl(.04, .035, .42, face, 8), x, .21, z, g)); return g;
+}
+export function makeCar(hue) {
+  const g = new THREE.Group(), c = new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setHSL([.02, .12, .58, .95, .33][hue * 5 | 0], .5, .5), roughness: .3, clearcoat: .8 }); put(block(3.9, .62, 1.72, c, .2), 0, .66, 0, g); put(block(2.1, .6, 1.5, c, .22), -.15, 1.16, 0, g); put(block(1.7, .36, 1.54, mat.glass, .08), -.15, 1.2, 0, g); put(block(2.14, .34, 1.2, mat.glass, .1), -.15, 1.18, 0, g);
+  for (const s of [-1, 1]) { put(ball(.11, std({ color: '#fff3cf', emissive: '#ffdf9a', emissiveIntensity: .6 }), 12), 1.9, .72, s * .58, g).scale.x = .5; put(block(.05, .13, .26, std({ color: '#b8261c' }), .02), -1.94, .74, s * .58, g); for (const x of [-1.2, 1.2]) { const t = put(cyl(.33, .33, .2, mat.rubber, 20), x, .33, s * .8, g); t.rotation.x = PI / 2; const h = put(cyl(.17, .17, .21, mat.chrome, 14), x, .33, s * .8, g); h.rotation.x = PI / 2; } } return g;
+}
+export { plaster as wallMap, mesh, std, stone as stoneMap };
