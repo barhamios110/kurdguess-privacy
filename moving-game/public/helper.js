@@ -1,13 +1,13 @@
 // The computer-controlled partner, so one person can play too.
-import { STAIR as S, BED as B } from './level.js';
+import { BED as B } from './level.js';
 const { hypot, abs, sin, cos } = Math;
 /** Finds the way around one place. */
 export function createNav(L) {
-  const { nodes, links, jumps, solids, wedges } = L, near = {}; for (const [a, b] of links) { (near[a] ??= []).push(b); (near[b] ??= []).push(a); }
+  const { nodes, links, jumps, solids } = L, near = {}; for (const [a, b] of links) { (near[a] ??= []).push(b); (near[b] ??= []).push(a); }
   for (const [a, b] of jumps) near[a].push(b);
   const far = (a, b) => hypot(a[0] - b[0], (a[1] - b[1]) * 3, a[2] - b[2]);
   const walls = [...solids.filter(s => s.kind !== 'ground').map(s => ({ x0: s.x - s.hx, x1: s.x + s.hx, y0: s.y - s.hy, y1: s.y + s.hy, z0: s.z - s.hz, z1: s.z + s.hz })),
-    ...wedges.filter(w => w.kind === 'stairs').map(w => ({ x0: w.x0, x1: w.x1, y0: 0, y1: w.y0, z0: w.z0, z1: w.z1 }))];
+    ...L.stairs.map(w => ({ x0: w.x0, x1: w.x1, y0: w.y1, y1: w.y0, z0: w.z0, z1: w.z1 }))];
   /** Can somebody walk straight from one point to the other? Both at foot height. */
   function clear(a, b, R = .27) {
     if (abs(a[1] - b[1]) > .5) return false;
@@ -22,8 +22,8 @@ export function createNav(L) {
       return t0 < t1;
     });
   }
-  const onStairs = p => L.stairs && p[0] > S.x0 - .3 && p[0] < S.x1 + .3 && p[2] < S.z1 && p[1] > .06 && p[1] < 2.94;
-  const closest = p => { if (onStairs(p)) return p[1] > 1.5 ? 'stairTop' : 'stairBottom'; const all = Object.keys(nodes); let seen = all.filter(k => clear(p, nodes[k])); if (!seen.length) seen = all.filter(k => clear(p, nodes[k], .02)); return (seen.length ? seen : all).reduce((m, k) => far(nodes[k], p) < far(nodes[m], p) ? k : m); };
+  const onStairs = p => L.stairs.find(s => p[0] > s.x0 - .3 && p[0] < s.x1 + .3 && p[2] < s.z1 && p[2] > s.z0 - .1 && p[1] > s.y1 + .06 && p[1] < s.y0 - .06);
+  const closest = p => { const s = onStairs(p); if (s) return p[1] > (s.y0 + s.y1) / 2 ? s.top : s.bottom; const all = Object.keys(nodes); let seen = all.filter(k => clear(p, nodes[k])); if (!seen.length) seen = all.filter(k => clear(p, nodes[k], .02)); return (seen.length ? seen : all).reduce((m, k) => far(nodes[k], p) < far(nodes[m], p) ? k : m); };
 
   /** Names of the places to pass on the way from one point to another. */
   function route(from, to) {
@@ -34,7 +34,7 @@ export function createNav(L) {
   function walker() {
     let path = [], goal = null, age = 0;
     return (from, to) => {                                   // from and to are at foot height
-      if (!goal || far(goal, to) > .8 || age++ > 60) { goal = [...to]; age = 0; path = route(from, to); if (onStairs(from) && /^stair/.test(path[0]) && /^stair/.test(path[1])) path.shift(); }
+      if (!goal || far(goal, to) > .8 || age++ > 60) { goal = [...to]; age = 0; path = route(from, to); const s = onStairs(from); if (s && path[1] && [s.top, s.bottom].includes(path[0]) && [s.top, s.bottom].includes(path[1])) path.shift(); }
       while (path.length && hypot(nodes[path[0]][0] - from[0], nodes[path[0]][2] - from[2]) < .3 && abs(nodes[path[0]][1] - from[1]) < .8) path.shift();
       if (clear(from, to)) path = []; else for (let i = path.length - 1; i > 0; i--) if (clear(from, nodes[path[i]])) { path = path.slice(i); break; }
       const t = path.length ? nodes[path[0]] : to, x = t[0] - from[0], z = t[2] - from[2], l = hypot(x, z);
@@ -80,7 +80,7 @@ export function createHelper(sim, me, boss) {
       const c = broken.body.translation(); return walk(mine, [c.x, 0, c.z]);
     }
     const d = hypot(b[0] - mine[0], b[2] - mine[2]);
-    if (d < 1.9 && abs(b[1] - mine[1]) < 1) return {};
+    if (d < (hypot(...boss.want) ? 1.9 : 3.2) && abs(b[1] - mine[1]) < 1) return {};
     return walk(mine, b);
   }
   /** Holds the thing as high as the boss does. */

@@ -9,7 +9,12 @@ export const PIVOT = [13.4, 0, (BED.z0 + BED.z1) / 2];
 const random = seed => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 /** A winding road that never crosses itself, as a point every 2 metres. a: direction, 0 is along x. */
-export function makeRoad(seed, length) {
+const ROADS = {
+  town: ['hole', 'hole', 'bump', 'sheep', 'parked'], spring: ['hole', 'sheep', 'cow', 'rock', 'bump'], night: ['bump', 'parked', 'cones', 'hole', 'parked'],
+  farm: ['hens', 'sheep', 'hole', 'rock', 'cow'], dry: ['rock', 'goats', 'hole', 'bump', 'hole'], snow: ['ice', 'ice', 'rock', 'sheep', 'hole'],
+};
+export const roadOf = job => makeRoad(job.id.length * 31 + job.road, job.road, job.env);
+export function makeRoad(seed, length, env = 'town') {
   const rnd = random(seed * 7919 + 13), pts = []; let x = 0, z = 0, a = 0, k = 0, want = 0, left = 0;
   for (let s = 0; s <= length + 60; s += 2) {
     pts.push({ x, z, a });
@@ -21,19 +26,23 @@ export function makeRoad(seed, length) {
   const things = [], add = (kind, s, off, more) => things.push({ kind, s, off, ...more });
   let kindBefore = '';
   for (let s = 76; s < length - 45; s += 24 + rnd() * 16) {
-    let kind; do kind = ['hole', 'hole', 'bump', 'sheep', 'parked'][rnd() * 5 | 0]; while (kind === kindBefore); kindBefore = kind;
+    let kind; do kind = ROADS[env][rnd() * 5 | 0]; while (kind === kindBefore && kind !== 'ice'); kindBefore = kind;
     if (kind === 'hole') { add('hole', s, rnd() < .7 ? 1 + rnd() * 2 : -2.2); if (rnd() < .4) add('hole', s + 7, .6 + rnd() * 2.4); }
     else if (kind === 'bump') add('bump', s, 0);
+    else if (kind === 'ice') add('ice', s, .4 + rnd() * 1.6, { turn: rnd() * 3 });
+    else if (kind === 'cones') for (let i = 0; i < 5; i++) add('cone', s + i * 1.7, 3.9 - i * .42);
+    else if (kind === 'rock') add('parked', s, 3.4, { look: 'rock', turn: rnd() * 6 });
     else if (kind === 'parked') add('parked', s, 3.5, { hue: rnd() });
-    else { const side = rnd() < .5 ? -1 : 1; for (let i = 0; i < 5; i++) add('sheep', s + rnd() * 5, side * (5.4 + i * 1.3 + rnd()), { dir: -side, pace: .75 + rnd() * .3, go: false, scared: 0, hop: 0 }); }
+    else if (kind === 'cow') { const side = rnd() < .5 ? -1 : 1; for (let i = 0; i < 2; i++) add('sheep', s + i * 3, side * (5.4 + i * 2.2), { look: 'cow', dir: -side, pace: .62, go: false, scared: 0, hop: 0 }); }
+    else { const side = rnd() < .5 ? -1 : 1; for (let i = 0; i < 5; i++) add('sheep', s + rnd() * 5, side * (5.4 + i * 1.3 + rnd()), { look: kind === 'sheep' ? undefined : kind === 'hens' ? 'hen' : 'goat', dir: -side, pace: .75 + rnd() * .3, go: false, scared: 0, hop: 0 }); }
   }
-  for (let s = 150; s < length + 30; s += 105 + rnd() * 60) add('oncoming', s, -2.1, { v: 7.5, hue: rnd() });
+  for (let s = 150; s < length + 30; s += (env === 'night' ? 75 : 105) + rnd() * 60) add('oncoming', s, -2.1, { v: 7.5, hue: rnd() });
   return { pts, at, length, things };
 }
 
 /** load: [{ half, mass, light, fragile, at, q, health, ... }] as it lay in the pickup. */
 export function createDrive(R, job, load, perks = {}) {
-  const road = makeRoad(job.id.length * 31 + job.road, job.road), world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
+  const road = roadOf(job), world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
   const events = [], say = (type, data) => events.push({ type, ...data }), rnd = random(job.road + 5), grip = perks.ropes ? .55 : .36;
   for (const s of pickup) world.createCollider(R.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setTranslation(s.x, s.y, s.z).setFriction(grip));
   const put = it => {
@@ -42,20 +51,20 @@ export function createDrive(R, job, load, perks = {}) {
   };
   const items = load.map(l => ({ ...l, body: null, ground: null, near: 0, hitAt: -9 })); items.forEach(put);
   const begin = road.at(26, 2.1), t = { x: begin.x, z: begin.z, a: begin.a, v: 0, steer: 0, s: 26, off: 2.1, roll: 0, pitch: 0, hop: 0, hopV: 0, ax: 0, az: 0 };
-  const things = road.things.map(o => ({ ...o })); let time = 0, running = true, power = 1, holding = false, tired = false, crashed = -9;
+  const things = road.things.map(o => ({ ...o })); let time = 0, running = true, power = 1, holding = false, tired = false, crashed = -9, iceTill = -9;
 
   /** From inside the pickup to the world. */
   const out = p => { const x = p.x - PIVOT[0], z = p.z - PIVOT[2]; return { x: t.x + cos(t.a) * x + sin(t.a) * z, y: p.y, z: t.z - sin(t.a) * x + cos(t.a) * z }; };
   function jolt(k) { t.hopV += k * .55; for (const it of items) if (it.body) { const v = it.body.linvel(), w = it.body.angvel(), f = holding ? .45 : 1; it.body.setLinvel({ x: v.x + (rnd() - .5) * k * .4 * f, y: v.y + k * (.7 + rnd() * .5) * f, z: v.z + (rnd() - .5) * k * .4 * f }, true); it.body.setAngvel({ x: w.x + (rnd() - .5) * k * f, y: w.y, z: w.z + (rnd() - .5) * k * f }, true); } }
-  const hurt = (it, harm) => { it.health = max(0, it.health - harm * (it.fragile || 1) * (perks.care ? .65 : 1)); };
+  const hurt = (it, harm) => { if (it.alive) return; it.health = max(0, it.health - harm * (it.fragile || 1) * (perks.care ? .65 : 1)); };
 
   function step(input = {}) {
     events.length = 0; if (!running) return events; time += STEP;
     /* the pickup */
-    const gas = clamp(-(input.z || 0), -1, 1), offroad = abs(t.off) > HALF + .3, top = offroad ? 6 : 15.5, was = t.v;
-    let a = gas > 0 ? (t.v < 0 ? 9 : 4.6 * (1 - t.v / top)) : gas < 0 ? (t.v > .3 ? -8.5 : -3 * (1 + t.v / 4)) : -sign(t.v) * min(abs(t.v) / STEP, 1.1);
+    const gas = clamp(-(input.z || 0), -1, 1), offroad = abs(t.off) > HALF + .3, top = offroad ? (perks.tyres ? 10 : 6) : 15.5, icy = time < iceTill ? .22 : job.env === 'snow' ? .7 : 1, hold = perks.tyres ? 1 - (1 - icy) * .4 : icy, was = t.v;
+    let a = gas > 0 ? (t.v < 0 ? 9 : 4.6 * (1 - t.v / top)) : gas < 0 ? (t.v > .3 ? -8.5 * hold : -3 * (1 + t.v / 4)) : -sign(t.v) * min(abs(t.v) / STEP, 1.1);
     if (t.v > top) a = min(a, -7); t.v += a * STEP;
-    t.steer += (clamp(input.x || 0, -1, 1) - t.steer) * min(1, STEP * 6.5);
+    t.steer += (clamp(input.x || 0, -1, 1) - t.steer) * min(1, STEP * 6.5 * hold);
     const turn = t.v * t.steer * (.5 / (1 + abs(t.v) * .13)) / 3.1; t.a -= turn * STEP;
     t.x += cos(t.a) * t.v * STEP; t.z -= sin(t.a) * t.v * STEP;
     { let i = clamp((t.s / 2 | 0) - 6, 0, 1e9), best = 1e9, n = i; for (const end = min(road.pts.length - 1, i + 14); i <= end; i++) { const p = road.pts[i], d = (p.x - t.x) ** 2 + (p.z - t.z) ** 2; if (d < best) { best = d; n = i; } }
@@ -77,6 +86,8 @@ export function createDrive(R, job, load, perks = {}) {
       }
       const w = road.at(o.s, o.off), d = min(hypot(w.x - nose.x, w.z - nose.z), hypot(w.x - tail.x, w.z - tail.z)), sp = abs(t.v);
       if (o.kind === 'bump') { const on = abs(o.s - t.s) < 1.4; if (on && !o.on && sp > 1) { jolt(max(0, sp - 3) * .27); say('bump', { hard: sp > 7 }); } o.on = on; }
+      else if (o.kind === 'ice') { if (abs(o.s - t.s) < 3 && abs(o.off - t.off) < 2.3 && sp > 2) { if (time > iceTill) say('ice', { o }); iceTill = time + .5; } }
+      else if (o.kind === 'cone') { if (d < 1.7 && sp > .5 && !o.fly) { o.fly = { t: 0, side: sign(o.off - t.off) || 1, v: sp }; say('cone', { o }); } if (o.fly) o.fly.t += STEP; }
       else if (o.kind === 'hole') { const on = abs(o.s - t.s) < 2.4 && abs(abs(o.off - t.off) - .85) < .8; if (on && !o.on && sp > 1) { jolt(max(0, sp - 2) * .2); say('bump', { hard: sp > 8 }); } o.on = on; }
       else if (o.kind === 'sheep') { if (d < 1.55 && sp > .6 && !o.hop) { o.hop = 1; o.dir = sign(o.off - t.off) || 1; t.v *= .45; jolt(.8); say('baa', { o }); } }
       else if (d < 2.35) { const dx = t.x - w.x, dz = t.z - w.z, l = hypot(dx, dz) || 1; t.x += dx / l * .12; t.z += dz / l * .12; if (time - crashed > 1 && sp + (o.v || 0) > 1.5) { crashed = time; jolt(min(3, .6 + sp * .16)); say('crash', { hard: sp }); } t.v *= sp > 2 ? -.3 : .5; }
@@ -116,7 +127,7 @@ export function createDrive(R, job, load, perks = {}) {
     it.at = [clamp(best[0], BED.x0 + it.half[0], BED.x1 - it.half[0]), best[1] + it.half[1] + .08, PIVOT[2]]; it.q = { x: 0, y: 0, z: 0, w: 1 }; put(it); it.hitAt = time;
   }
   /** What arrives, and how it lies. */
-  const load2 = () => items.filter(i => i.body).map(i => { const c = i.body.translation(), { body, ground, near, before, hitAt, ...def } = i; return { ...def, at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; });
+  const load2 = () => { for (const it of items) if (it.body && it.body.translation().x > BED.x1 - .2) { world.removeRigidBody(it.body); it.body = null; reload(it); } return items.filter(i => i.body).map(i => { const c = i.body.translation(), { body, ground, near, before, hitAt, ...def } = i; return { ...def, at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; }); };
   return { road, truck: t, items, things, step, load: load2, get time() { return time; }, get running() { return running; }, get power() { return power; }, get holding() { return holding; }, get tired() { return tired; } };
 }
 /** The helper at the ropes: pulls when the load wants to go. */

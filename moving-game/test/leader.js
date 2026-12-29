@@ -11,8 +11,10 @@ export function createLeader(sim, plan) {
   function shopPlan() { return [...sim.items].sort((a, b) => a.body.translation().x - b.body.translation().x).map((it, i, all) => [it.id, -5.2 + i * 7 / all.length, i % 2 ? 1.1 : -1]); }
   function housePlan() { const big = sim.items.filter(i => !i.light), small = sim.items.filter(i => i.light); return [...big.map((it, i) => [it.id, 13.7 - i * 1.4, .5]), ...small.map((it, i) => [it.id, 12.2 - i * .7, .5])]; }
   return () => {
+    while (order[job]?.it.loaded && boss.item !== order[job].it) job++;
     let now = order[job]; if (!now && wait < -60) now = order.find(o => !o.it.loaded);
     const me = feet(boss); let a = {}; wait--;
+    if (shop && !boss.item && wait > 0 && order.some(o => o.it.told === false && !o.it.loaded && !o.it.holders.length)) return {};   // let it settle
     if (now && shop && ++age > 1500) { age = 0; order.push(...order.splice(order.indexOf(now), 1)); path = null; wait = 40; return boss.item ? { grab: true } : {}; }   // cannot get it out: try another first
     if (now) {
       const c = now.it.body.translation(), goalY = shop ? 0 : .75;
@@ -25,12 +27,14 @@ export function createLeader(sim, plan) {
         if (back-- > 0) a = { x: -a.x + .3, z: -a.z };
         // things on the floor of the pickup: hold them high enough to go on top
         const pile = !shop && c.x > 8 && sim.items.some(o => o !== now.it && o.loaded && abs(o.body.translation().x - c.x) < o.half[0] + now.it.half[0] + .5); a.lift = pile ? 1 : 0;
-        if (dir * (c.x - now.x) > 0 && (shop || c.y > 1) || !shop && c.x > 10.4 && ++late > 420) { a = { grab: true }; job++; age = late = 0; path = null; wait = 40; }
+        if (dir * (c.x - now.x) > 0 && (shop || c.y > 1) || !shop && c.x > 10.4 && ++late > 420) { a = { grab: true }; job++; age = late = 0; path = null; wait = shop ? 60 : 40; }
       } else if (!shop && leaveBed(me)) a = leaveBed(me);
       else {
         path = null; const g = sim.findGrip(boss), heavy = !now.it.light, at = hypot(c.x - me[0], c.z - me[2]);
-        const y = c.y > 2.9 ? 3 : c.x > 9.8 && c.x < 15.4 && c.z > -.7 && c.z < 1.7 ? .75 : 0, goal = [c.x + (heavy ? dir * (wide(now.it) + .6) : 0), y, c.z]; if (shop && y === .75) goal[0] = Math.min(goal[0], 14.7);
-        if (g?.it === now.it && wait < 0 && (heavy ? idle++ > 300 || hypot(goal[0] - me[0], goal[2] - me[2]) < .4 : at < 1.4)) { a = { grab: true }; wait = 60; idle = 0; } else a = walk(me, goal);
+        const y = c.x > 9.8 && c.x < 15.4 && c.z > -.7 && c.z < 1.7 ? .75 : Math.max(...L.levels.filter(v => v === 0 || c.y > v - .1)), goal = [c.x + (heavy ? dir * (wide(now.it) + .6) : 0), y, c.z]; if (shop && y === .75) goal[0] = Math.min(goal[0], 14.7);
+        if (heavy && idle > 420 && !now.gave && g && g.it !== now.it && !g.it.loaded) { const o = order.find(o => o.it === g.it), i = order.indexOf(now); if (o) { now.gave = true; order.splice(order.indexOf(o), 1); order.splice(order.indexOf(now), 0, o); if (i !== order.indexOf(o)) job = order.indexOf(o); idle = 0; return {}; } }   // something else is in the way: take that first
+        if (heavy && wait < 0) idle++;
+        if (g?.it === now.it && wait < 0 && (heavy ? idle > 300 || hypot(goal[0] - me[0], goal[2] - me[2]) < .4 : at < 1.4)) { a = { grab: true }; wait = 60; idle = 0; } else a = walk(me, goal);
       }
     } else if (shop) {
       const it = sim.items.find(i => i.health < 100);
