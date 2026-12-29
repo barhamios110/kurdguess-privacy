@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ckb">
+<head>
+<meta charset="utf-8">
+<title>KurdGuess Live</title>
+<meta name="claude:search" content="A Kurdish quiz game for TikTok LIVE. Viewers comment 1 to 4 and their character jumps onto that platform above a mountain lake. When time runs out the wrong platforms break tile by tile and everyone on them falls into the water one by one. Portrait 3D game show with a demo crowd, scores and a comment box to try it.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-arabic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-latin-wght-normal.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#06232b;color:#fff;color-scheme:dark;font:16px/1.4 Vazirmatn,Tahoma,sans-serif;display:grid;place-items:center;overflow:hidden}
+#stage{position:relative;height:min(100dvh,177.78vw);aspect-ratio:9/16;overflow:hidden;container-type:size;background:#0d5c68}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;inset-inline:6cqw;text-align:center;direction:rtl}
+#top{top:6.6cqh}
+#hint{display:inline-block;background:#ffc52e;color:#2b1500;font-weight:900;font-size:4.7cqw;line-height:1.25;padding:1cqw 5cqw 1.3cqw;border-radius:3cqw 3cqw 0 0}
+#panel{position:relative;background:#6e1023;border:.7cqw solid #ffc52e;border-radius:4.5cqw;padding:2.2cqw 4cqw 6.2cqw;min-height:32cqw;display:grid;align-content:center;box-shadow:0 1.4cqw 0 #3d0712}
+#topic{font-size:3.4cqw;font-weight:700;color:#ffd97a;line-height:1.3}
+#q{margin:0;font-weight:900;font-size:7cqw;line-height:1.32;text-wrap:balance}
+#q.long{font-size:5.9cqw}
+#bar{position:absolute;inset:auto 5cqw 2.6cqw;height:1.5cqw;border-radius:9cqw;background:#3d0712;overflow:hidden}
+#bar i{display:block;height:100%;border-radius:9cqw;background:#ffc52e;transform-origin:100% 50%}
+#clock{position:absolute;bottom:-6cqw;left:50%;width:14.5cqw;height:11.5cqw;margin-left:-7.25cqw;border-radius:6cqw;display:grid;place-items:center;background:#ffc52e;color:#2b1500;font-weight:900;font-size:7.6cqw;line-height:1;border:.7cqw solid #6e1023}
+#clock.off{display:none}
+#clock.hot{background:#ff3b2f;color:#fff}
+.count{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#2b1500;font-weight:900;font-size:3.5cqw;line-height:1;padding:1.2cqw 2.2cqw;border-radius:9cqw;transition:opacity .2s}
+#note{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:.3s cubic-bezier(.3,1.6,.5,1);background:#fff;color:#2b1500;border-radius:4cqw;padding:2cqw 5cqw 2.4cqw;font-weight:900;font-size:5.4cqw;line-height:1.35;text-align:center;direction:rtl;width:max-content;max-width:88cqw}
+#note small{display:block;font-size:4cqw;font-weight:700;color:#6e1023}
+#note.on{opacity:1;transform:translate(-50%,-50%)}
+#toast{position:absolute;right:4cqw;top:68%;display:flex;align-items:center;gap:2cqw;direction:rtl;background:#fff;color:#2b1500;border-radius:9cqw;padding:1cqw 1cqw 1cqw 4cqw;font-size:3.6cqw;line-height:1.3;transform:translateX(150%);transition:transform .35s;max-width:70cqw}
+#toast.on{transform:none}
+#toast b{display:block;max-width:44cqw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#toast img,#board img{width:9cqw;height:9cqw;border-radius:50%;object-fit:cover;flex:none}
+#board{position:absolute;inset:31% 7cqw auto;background:#6e1023;border:.7cqw solid #ffc52e;border-radius:4.5cqw;padding:3cqw 4cqw;direction:rtl;opacity:0;transform:translateY(4cqw);transition:.35s;pointer-events:none}
+#board.on{opacity:1;transform:none}
+#board h2{margin:0 0 1cqw;text-align:center;font-size:6.4cqw;font-weight:900;color:#ffc52e;line-height:1.3}
+#board ol{list-style:none;margin:0;padding:0}
+#board li{display:flex;align-items:center;gap:3cqw;padding:1.4cqw 0;font-size:4.7cqw;font-weight:700}
+#board li b{width:6cqw;text-align:center;color:#ffc52e;font-weight:900}
+#board li span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[hidden]{display:none!important}
+button,input{font:700 16px/1.2 Vazirmatn,Tahoma,sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 14px}
+button{background:#ffc52e;color:#2b1500;cursor:pointer}
+button.quiet{background:#0b3a45;color:#fff}
+input{background:#fff;color:#2b1500;width:100%}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#say{position:absolute;inset:auto 10px 10px;display:flex;gap:6px;direction:ltr}
+#say button{flex:none;min-width:44px;padding:0 8px;font-size:19px;font-weight:900}
+#sound{position:absolute;bottom:52px;right:0;min-height:44px;font-size:14px!important}
+#host{position:absolute;inset:0;display:grid;align-content:center;padding:22px;background:#06232bf2;direction:ltr;overflow:auto}
+#host form{display:grid;gap:14px;max-width:360px;width:100%;margin:auto}
+#host h1{margin:0;font-size:36px;font-weight:900;line-height:1.05}
+#host p{margin:0;font-size:15px}
+#host label{display:grid;gap:5px;font-weight:700;font-size:15px}
+#host .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+#state{min-height:21px;color:#ffd97a}
+@media(prefers-reduced-motion:reduce){#note,#toast,#board{transition:none}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Quiz platforms above a lake"></canvas>
+  <section class="hud" id="top">
+    <div id="hint">ژمارەی وەڵامەکە لە کۆمێنت بنووسە</div>
+    <div id="panel">
+      <div id="topic"></div>
+      <h2 id="q">ئامادە بن!</h2>
+      <div id="bar"><i></i></div>
+      <div id="clock"></div>
+    </div>
+  </section>
+  <div id="counts"></div>
+  <div id="note" role="status"></div>
+  <div id="board"><h2>باشترین یاریزانەکان</h2><ol></ol></div>
+  <div id="toast"></div>
+  <form id="say" hidden>
+    <input id="sayText" maxlength="60" placeholder="1–4" aria-label="Your comment" autocomplete="off">
+    <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
+    <button type="button" class="quiet" id="sound" aria-label="Sound" aria-pressed="false">Sound</button>
+  </form>
+  <section id="host" hidden>
+    <form id="setup">
+      <h1>KurdGuess Live</h1>
+      <p>Start your LIVE on TikTok first, then connect. Press H at any time to open this again.</p>
+      <label>TikTok username <input id="username" placeholder="@username" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <div class="two">
+        <label>Seconds to answer <input id="seconds" type="number" min="8" max="120" value="30"></label>
+        <label>Extra for delay <input id="grace" type="number" min="1" max="15" value="4"></label>
+      </div>
+      <button>Connect and play</button>
+      <button type="button" class="quiet" id="demo">Test with fake players</button>
+      <p id="state" role="status"></p>
+    </form>
+  </section>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>

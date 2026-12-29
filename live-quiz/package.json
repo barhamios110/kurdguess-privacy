@@ -1,0 +1,17 @@
+{
+  "name": "kurdguess-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TikTok LIVE quiz: viewers comment 1-4, wrong platforms break and everyone on them falls",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^2.6.0"
+  }
+}
