@@ -41,3 +41,8 @@ test('wild players never break the town', () => {
     for (let i = 0; i < 6000; i++) { if (i % 50 === 0) a = [0, 1].map(() => ({ x: rnd() * 2 - 1, z: rnd() * 2.4 - 1.7, lift: rnd() < .1 ? -1 : 0, hold: rnd() < .3 })); t.step(a.map(v => ({ ...v, grab: rnd() < .02, jump: rnd() < .02, horn: rnd() < .01 }))); }
     for (const v of [t.truck, ...t.players, t.ball, ...t.things, ...t.items.map(i => i.ground).filter(Boolean)]) assert.ok(Number.isFinite(v.x) && Number.isFinite(v.z) && Math.hypot(v.x, v.z) < 420, JSON.stringify(v)); assert.ok(t.load().length <= t.items.length); }
 });
+test('turbo, handbrake and drifting', () => {
+  const go = (n, a, start = {}) => { const t = createTown(R), l = lines[0]; Object.assign(t.truck, { x: 0, z: 32, a: 0, ...start }); const e = run(t, n, a); return { t, e, k: t.truck }; };
+  const plain = go(150, { z: -1 }), fast = go(150, { z: -1, hold: true }); assert.ok(fast.k.v > plain.k.v + 2, `${plain.k.v} ${fast.k.v}`); assert.ok(fast.k.nitro < .2 && plain.k.nitro === 1);
+  const grip = go(50, { z: -1, x: 1 }, { v: 13 }), drift = go(50, { z: -1, x: 1, lift: 1 }, { v: 13 }); assert.ok(Math.abs(grip.k.w) < 1.2, `${grip.k.w}`); assert.ok(Math.abs(drift.k.w) > 2.5, `${drift.k.w}`); run(drift.t, 1); const e = run(drift.t, 200, {}); assert.ok(seen(e, 'drift') || drift.k.drift === 0);
+});

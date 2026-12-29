@@ -118,6 +118,8 @@ export const PERKS = [
   { id: 'tools', name: 'New toolbox', what: 'Repairs are easier to hit', price: 70000 },
   { id: 'tyres', name: 'Big tyres', what: 'Hold the road on ice, snow and grass', price: 120000 },
   { id: 'gloves', name: 'Strong gloves', what: 'Lift stronger and faster', price: 150000 },
+  { id: 'engine', name: 'Big engine', what: 'The pickup is quicker and drives faster', price: 180000 },
+  { id: 'turbo', name: 'Turbo tank', what: 'The turbo lasts almost twice as long', price: 200000 },
 ];
 
 /** Colours for the pickup. The first one is free. */

@@ -25,9 +25,28 @@ const kinds = {
 export function play(name, arg = 0) { if (!ac || !loud) return; const n = performance.now(); if (n - (last[name] || 0) < 60) return; last[name] = n; kinds[name]?.(arg); }
 let motor;
 /** The motor of the pickup. speed below 0 switches it off. */
-export function engine(speed, gas = 0) {
+export function engine(speed, gas = 0, slip = 0, boost = 0) {
   if (!ac) return; const t = ac.currentTime;
-  if (!motor) { const g = ac.createGain(), f = ac.createBiquadFilter(), a = ac.createOscillator(), b = ac.createOscillator(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 320; a.type = 'sawtooth'; b.type = 'square'; a.connect(f); b.connect(f); f.connect(g).connect(out); a.start(); b.start(); motor = { g, f, a, b }; }
-  const gear = speed < 5 ? speed / 5 : speed < 10 ? (speed - 3) / 7 : (speed - 5) / 10.5, hz = 38 + max0(gear) * 58; motor.g.gain.setTargetAtTime(speed < 0 ? 0 : .09 + gas * .06, t, .08); motor.a.frequency.setTargetAtTime(hz, t, .07); motor.b.frequency.setTargetAtTime(hz * .502, t, .07); motor.f.frequency.setTargetAtTime(240 + gas * 260 + max0(gear) * 200, t, .1);
+  if (!motor) { const g = ac.createGain(), f = ac.createBiquadFilter(), a = ac.createOscillator(), b = ac.createOscillator(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 320; a.type = 'sawtooth'; b.type = 'square'; a.connect(f); b.connect(f); f.connect(g).connect(out); a.start(); b.start(); const run = (freq, q) => { const s = ac.createBufferSource(), w = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = noise; s.loop = true; w.type = 'bandpass'; w.frequency.value = freq; w.Q.value = q; v.gain.value = 0; s.connect(w).connect(v).connect(out); s.start(); return { w, v }; }; motor = { g, f, a, b, tyre: run(1150, 5), wind: run(500, .7), jet: run(2100, .9) }; }
+  { const on = speed >= 0; motor.tyre.v.gain.setTargetAtTime(on ? Math.min(.5, max0(slip - 1.4) * .13) : 0, t, .05); motor.tyre.w.frequency.setTargetAtTime(950 + slip * 70, t, .1); motor.wind.v.gain.setTargetAtTime(on ? max0(speed - 6) * .008 : 0, t, .2); motor.jet.v.gain.setTargetAtTime(on && boost ? .2 : 0, t, .07); }
+  const gear = speed < 4.5 ? speed / 4.5 : speed < 9 ? (speed - 2) / 7 : speed < 14 ? (speed - 5) / 9 : (speed - 8) / 14, hz = 38 + boost * 8 + max0(gear) * 58; motor.g.gain.setTargetAtTime(speed < 0 ? 0 : .09 + gas * .06, t, .08); motor.a.frequency.setTargetAtTime(hz, t, .07); motor.b.frequency.setTargetAtTime(hz * .502, t, .07); motor.f.frequency.setTargetAtTime(240 + gas * 260 + max0(gear) * 200, t, .1);
 }
 const max0 = v => Math.max(0, v);
+
+/* ---- music ---- a small endless dance: a frame drum, a bass and a plucked string that makes up its own tune */
+let band, tuneVol = .35, beat = 0, nextAt = 0, noteAt = 4, playing = false;
+const SCALE = [0, 1, 4, 5, 7, 8, 10, 12, 13], PARTS = [['D...t.D.t.t.', 146.8], ['D..tt.D.t.tt', 146.8], ['D...t.D.D.t.', 130.8], ['D.t.t.D.t.t.', 116.5]];
+export const music = v => { tuneVol = v; if (band) band.gain.setTargetAtTime(playing ? v * .5 : 0, ac.currentTime, .3); };
+/** Call it every picture. on: is somebody playing now. calm: slower and softer, for indoors. */
+export function tune(on, calm) {
+  if (!ac || !out) return; if (!band) { band = ac.createGain(); band.gain.value = 0; band.connect(out); } if (on !== playing) { playing = on; music(tuneVol); } if (!on || !tuneVol) { nextAt = 0; return; }
+  const t = ac.currentTime, step = calm ? .165 : .142; if (nextAt < t) nextAt = t + .05;
+  while (nextAt < t + .25) {
+    const bar = beat / 12 | 0, i = beat % 12, [drum, root] = PARTS[[0, 1, 0, 2, 3, 1, 2, 0][bar % 8]], at = nextAt, hitIt = drum[i];
+    const note = (hz, len, vol, type, lp) => { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = type; o.frequency.value = hz; f.type = 'lowpass'; f.frequency.setValueAtTime(lp, at); f.frequency.exponentialRampToValueAtTime(lp * .3, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); o.connect(f).connect(g).connect(band); o.start(at); o.stop(at + len); return o; };
+    if (hitIt === 'D') { const o = note(118, .26, .5, 'sine', 900); o.frequency.exponentialRampToValueAtTime(62, at + .2); note(root / 2, .34, .3, 'triangle', 420); } else if (hitIt === 't') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 1.4; g.gain.setValueAtTime(.16, at); g.gain.exponentialRampToValueAtTime(.001, at + .07); s.connect(f).connect(g).connect(band); s.start(at, Math.random() * .5, .08); }
+    if (bar % 8 !== 7 && (i % 2 === 0 ? Math.random() < (calm ? .5 : .68) : Math.random() < .16)) { noteAt = i === 0 && bar % 2 === 0 ? [0, 4, 7][Math.random() * 3 | 0] : Math.max(0, Math.min(8, noteAt + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0])); note(293.7 * 2 ** (SCALE[noteAt] / 12), .3, .17, 'sawtooth', 2300); }
+    beat++; nextAt += step;
+  }
+}
+kinds.boost = () => { hiss(600, 3800, .45, .35); tone(120, 260, .3, .2, 'sawtooth'); }; kinds.level = () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, f, .3, .22, 'triangle', i * .08)); kinds.puffed = () => { for (const w of [0, .3, .6]) tone(260 - w * 60, 170, .2, .16, 'triangle', w); };

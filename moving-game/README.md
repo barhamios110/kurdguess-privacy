@@ -20,7 +20,8 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 "Play with friends", then "Make a game", shows a 5-character code. The friend types it under "Join". The first player's computer runs the game.
 
 - On claude.ai both people must be signed in and able to open the page (use Share). No server is needed.
-- With this folder, run `HOST=0.0.0.0 npm start` and let the friend open your computer's address on port 3100. `server.js` passes the messages on.
+- On your own server (below) nobody needs an account, and phones work too. Pause has "Copy invite link".
+- At home: run `HOST=0.0.0.0 npm start` and let the friend open your computer's address on port 3100.
 - Or play together on one keyboard.
 
 ## Good to know
@@ -32,6 +33,28 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 - In town: 36 coins, 6 ramps, a football pitch and a tea house.
 - Money, stars, coins and equipment are saved in the browser.
 
+## Who you are
+
+| | Good | Bad |
+|---|---|---|
+| Normal | Everything, never tired | |
+| Fat | Strongest, lifts fastest, holds the ropes longest | Gets tired early, then has to rest |
+| Slim | Fastest, jumps highest | Cannot raise things |
+
+## The pickup
+
+`E` is the turbo and `R` the handbrake for drifting. Drifts and jumps bring money and fill the turbo. On a phone there is a stick and four buttons.
+
+## On your own server
+
+Needs Linux with systemd. As root, install or update with:
+
+```
+mkdir -p /root/wara-src && curl -fsSL https://codeload.github.com/barhamios110/kurdguess-privacy/tar.gz/refs/heads/claude/upbeat-franklin-9ny3j3 | tar xz -C /root/wara-src --strip-components=1 && bash /root/wara-src/moving-game/install.sh
+```
+
+It prints a Reverse Proxy URL such as `http://127.0.0.1:3100`. Point a site at it (CloudPanel: Add Site, Create a Reverse Proxy) and turn on HTTPS. WebSockets must pass through. The game lives in `/opt/wara-wara` as the service `wara-wara`, with its own user. To remove it: `systemctl disable --now wara-wara && rm -r /opt/wara-wara /etc/systemd/system/wara-wara.service`.
+
 ## Files
 
 - `public/jobs.js` the customers, their things, prices and equipment (start here to change something)
@@ -40,7 +63,8 @@ Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` 
 - `public/map.js` the town: roads, addresses, houses, ramps, coins
 - `public/town.js` driving, walking, football and the loose load
 - `public/net.js`, `server.js` playing with a friend by code
+- `public/people.js` the three bodies, shirts and heads
 - `public/helper.js` the computer partner
-- `public/view.js`, `public/sets.js`, `public/art.js` the picture
+- `public/view.js`, `public/sets.js`, `public/art.js`, `public/crowd.js` the picture
 - `public/main.js` home screen, phone, order of a job, controls
 - `npm test` lets computer players finish every customer's job

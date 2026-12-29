@@ -10,9 +10,9 @@ import { createLeader, createDriver } from './leader.js';
 let ready;
 const say = (sim, e) => console.log(sim.time.toFixed(1), e.type, e.item?.id ?? '', e.n ?? '', e.harm?.toFixed(1) ?? '', e.kick?.toFixed(1) ?? '');
 export const lay = sim => sim.items.map(i => { const c = i.body.translation(); return { id: i.id, kind: i.kind, name: i.name, half: i.half, mass: i.mass, light: i.light, fragile: i.fragile, alive: i.alive, price: i.price, health: i.health, at: [c.x, c.y, c.z], q: { ...i.body.rotation() } }; });
-export async function carry(level, { seconds = 300, log = false, plan, perks } = {}) {
+export async function carry(level, { seconds = 300, log = false, plan, perks, builds } = {}) {
   await (ready ??= R.init());
-  const sim = createSim(R, level, perks), [boss, mate] = sim.players, help = createHelper(sim, mate, boss), lead = createLeader(sim, plan), seen = [];
+  const sim = createSim(R, level, perks, builds), [boss, mate] = sim.players, help = createHelper(sim, mate, boss), lead = createLeader(sim, plan), seen = [];
   for (let n = 0; n < seconds * 60 && sim.running; n++) {
     for (const e of sim.step([lead(), help()])) if (!['miss', 'jump'].includes(e.type)) { seen.push(e.type); if (log) say(sim, e); }
     if (log && n % 600 === 0) console.log('  t', sim.time.toFixed(0), 'boss', feet(boss).map(v => v.toFixed(1)).join(), boss.item?.id ?? '', 'mate', feet(mate).map(v => v.toFixed(1)).join(), mate.item?.id ?? '');

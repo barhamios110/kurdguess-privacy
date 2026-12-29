@@ -1,4 +1,5 @@
 // The game world without any picture: two movers, the things they carry, and what happens to them.
+import { BUILDS, breathe } from './people.js';
 export const STEP = 1 / 60;
 const PLAYER = 1, SOLID = 2, ITEM = 4, FENCE = 8;        // who touches whom
 const groups = (is, hits) => (is << 16) | hits;
@@ -16,7 +17,7 @@ const turnTo = (from, to, most) => { let d = (to - from) % (2 * Math.PI); if (d 
 /**
  * L: a place from level.js. perks: what the movers bought: { care, shoes, tools, gloves }.
  */
-export function createSim(R, L, perks = {}) {
+export function createSim(R, L, perks = {}, builds = []) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
   const queue = new R.EventQueue(true), events = [], byCollider = new Map();
   const say = (type, data) => events.push({ type, ...data });
@@ -40,15 +41,15 @@ export function createSim(R, L, perks = {}) {
     const it = { ...def, body, collider, holders: [], health: def.health ?? 100, hitAt: -9, loaded: false, home: def.at };
     byCollider.set(collider.handle, it); setSolid(it, true); return it;
   });
-  /** A carried item passes through the movers, a loose one does not. */
   /** What is delivered in the workshop stays where it is until somebody grabs it: nobody pushes a piano away by walking into it. */
   function stay(it, on) { if (it.stays === on || !on && !it.stays) return; it.stays = on; it.body.setEnabledTranslations(!on, true, !on, true); it.body.lockRotations(on, true); }
+  /** A carried item passes through the movers, a loose one does not. */
   function setSolid(it, yes) { it.collider.setCollisionGroups(groups(ITEM, SOLID | FENCE | ITEM | (yes ? PLAYER : 0))); }
 
   const players = L.starts.map(([x, y, z], n) => {
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y + RIDE, z).lockRotations().setLinearDamping(0));
     const collider = world.createCollider(R.ColliderDesc.capsule(.27, .27).setMass(62).setFriction(0).setCollisionGroups(groups(PLAYER, PLAYER | SOLID | ITEM | FENCE)), body);
-    const p = { n, body, collider, yaw: 0, item: null, grip: null, stun: 0, ground: true, wait: 0, air: 0, pull: 0, lift: 0, fix: null, strain: 0, hand: [x, y + 1, z], want: [0, 0], home: [x, y, z] };
+    const p = { n, build: builds[n] ?? BUILDS[0], breath: 1, puffed: false, body, collider, yaw: 0, item: null, grip: null, stun: 0, ground: true, wait: 0, air: 0, pull: 0, lift: 0, fix: null, strain: 0, hand: [x, y + 1, z], want: [0, 0], home: [x, y, z] };
     byCollider.set(collider.handle, p); return p;
   });
 
@@ -118,12 +119,14 @@ export function createSim(R, L, perks = {}) {
     // stay a little above the ground, so steps and slopes are smooth
     const hit = world.castRay(new R.Ray(t, { x: 0, y: -1, z: 0 }), RIDE + .5, true, undefined, groups(0xffff, SOLID | ITEM), undefined, b, c => !p.item || c.handle !== p.item.collider.handle);
     const far = hit ? hit.timeOfImpact : 9; p.ground = far < RIDE + .22; p.air = max(0, p.air - STEP);
-    if (input.jump && p.ground && !p.air && v.y < 1 && !p.stun && (!p.item || p.item.light)) { b.setLinvel({ x: v.x, y: 4.7, z: v.z }, true); p.air = .3; say('jump', { n: p.n }); }
+    if (input.jump && p.ground && !p.air && v.y < 1 && !p.stun && (!p.item || p.item.light)) { b.setLinvel({ x: v.x, y: 4.7 * p.build.jump, z: v.z }, true); p.air = .3; say('jump', { n: p.n }); }
     let fy = 0; if (p.ground && !p.air) fy = m * clamp(9.81 + 260 * (RIDE - far) - 30 * v.y, -10, 60);
 
-    if (p.item) p.lift = clamp(p.lift + clamp(input.lift || 0, -1, 1) * (perks.gloves ? 1.8 : 1.15) * STEP, p.item.light ? -.55 : -.6, p.item.light ? .95 : 1.1);
+    const was = p.puffed, weak = breathe(p, p.build, l < .1 && !(p.item && !p.item.light) ? 0 : p.item ? p.item.light ? 1.5 : 2.6 : 1, STEP); if (weak && !was) say('puffed', { n: p.n });
+    const up = clamp(input.lift || 0, -1, 1), raise = up > 0 ? weak ? 0 : up * p.build.lift : up; if (p.item && up > .5 && !p.build.lift && !p.asked) say('cannot', { n: p.n }); p.asked = up > .5;
+    if (p.item) { p.lift = clamp(p.lift + raise * (perks.gloves ? 1.8 : 1.15) * STEP, p.item.light ? -.55 : -.6, !p.build.lift ? 0 : p.item.light ? .95 : 1.1); if (weak && p.lift > 0) p.lift = max(0, p.lift - STEP * .7); }
     const it = p.item, partner = it && it.holders.length > 1;
-    const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, legs = perks.shoes ? 1.15 : 1, push = p.ground ? (p.stun ? 380 : 1500) : 250;
+    const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, legs = (perks.shoes ? 1.15 : 1) * p.build.speed * (weak ? .58 : 1), push = p.ground ? (p.stun ? 380 : 1500) : 250;
     let sx = x * speed * legs, sz = z * speed * legs;
     if (it && !it.light) {                                 // the further it stretches, the less you can pull away
       const g = gripWorld(p), ex = t.x + sin(p.yaw) * HAND - g[0], ez = t.z + cos(p.yaw) * HAND - g[2], gap = hypot(ex, ez);
@@ -153,7 +156,7 @@ export function createSim(R, L, perks = {}) {
         if ((gap > 1.3 || abs(ey) > 1.35 && p.held > 1 || p.pull > (perks.shoes ? 1.4 : .8)) && !(p.wait > 0)) return knock(p, -ex * 1.5, -ez * 1.5, 'tumble');
         const M = it.mass * .5, k = 75, cc = 11, most = 620;
         const hx = clamp(M * (k * ex + cc * (v.x - gx)), -most, most), hz = clamp(M * (k * ez + cc * (v.z - gz)), -most, most);
-        const lift = clamp(M * (9.81 + k * ey - cc * gy), 0, (partner ? 460 : STRENGTH) * (perks.gloves ? 1.2 : 1));
+        const lift = clamp(M * (9.81 + k * ey - cc * gy), 0, (partner ? 460 : STRENGTH) * max(1, p.build.strong) * (perks.gloves ? 1.2 : 1));
         ib.applyImpulseAtPoint({ x: hx * STEP, y: lift * STEP, z: hz * STEP }, { x: g[0], y: g[1], z: g[2] }, true);
         fx -= hx * .75; fz -= hz * .75;                     // the item pulls back on the mover
       }

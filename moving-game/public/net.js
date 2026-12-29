@@ -25,11 +25,20 @@ async function viaRoom(base, code, role, on) {
   if (role === 'guest' && !friend) { await soon(new Promise(f => { found = f; }), 6000); if (!friend) { close(); throw Error('No game has this code. Check it with your friend.'); } }
   return { send: d => { if (!done) r.presence({ d }).catch(() => {}); }, close };
 }
+/** The server that gave us this page. A connection that breaks is opened again for a while, so a bad moment on the phone does not end the game. */
 function viaServer(code, role, on) {
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join(''), url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play?code=${code}&role=${role}&key=${key}`;
   return new Promise((ok, no) => {
-    let ready = false, done = false, ws; try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play?code=${code}&role=${role}`); } catch { return no(Error('Could not connect. Try again.')); }
-    const link = { send: d => { if (ws.readyState === 1 && ws.bufferedAmount < 60000) ws.send(JSON.stringify(d)); }, close: () => { done = true; ws.close(); } }, end = why => { if (done) return; done = true; ws.close(); ready ? on.end(why) : no(Error(why)); };
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m === 'ready') { ready = true; ok(link); } else if (m === 'none') end('No game has this code. Check it with your friend.'); else if (m === 'full') end('Somebody else is already playing with this code.'); else if (m === 'in') on.friend(true); else if (m === 'out') role === 'host' ? on.friend(false) : end('Your friend left the game.'); else on.message(m); };
-    ws.onclose = () => end(ready ? 'The connection was lost.' : 'Could not connect. Try again.');
+    let ready = false, done = false, lost = 0, ws; const link = { send: d => { if (ws.readyState === 1 && ws.bufferedAmount < 60000) ws.send(JSON.stringify(d)); }, close: () => { if (done) return; done = true; if (ws.readyState === 1) ws.send('"bye"'); ws.close(); } };
+    const end = why => { if (done) return; done = true; ws.close(); ready ? on.end(why) : no(Error(why)); };
+    function open() {
+      let mine; try { mine = ws = new WebSocket(url); } catch { return no(Error('Could not connect. Try again.')); }
+      mine.onmessage = e => {
+        if (done) return; const m = JSON.parse(e.data); if (m === 'ready') { if (lost) on.back?.(); lost = 0; if (!ready) { ready = true; ok(link); } } else if (m === 'none') end(ready ? 'The game has ended.' : 'No game has this code. Check it with your friend.'); else if (m === 'full') end('Somebody else is already playing with this code.');
+        else if (m === 'in') on.friend(true); else if (m === 'out') role === 'host' ? on.friend(false) : end('Your friend left the game.'); else on.message(m);
+      };
+      mine.onclose = () => { if (done || mine !== ws) return; if (!ready) return end('Could not connect. Try again.'); if (!lost) { lost = performance.now(); on.lost?.(); if (role === 'host') on.friend(false, true); } if (performance.now() - lost > 14000) return end('The connection was lost.'); setTimeout(() => !done && open(), 900); };
+    }
+    open();
   });
 }

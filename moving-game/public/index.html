@@ -78,30 +78,52 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
 #wipe{position:absolute;inset:0;display:grid;place-items:center;background:#c8452f;color:#fff1d0;font-size:clamp(34px,6vw,64px);font-weight:900;text-align:center;clip-path:circle(0 at 50% 50%);transition:clip-path .45s ease-in;pointer-events:none}#wipe.on{clip-path:circle(75% at 50% 50%);pointer-events:auto}
 @media(max-height:560px){.card{padding:16px 20px}h1{font-size:38px}h1 span{font-size:22px}.card p{margin:8px 0}table{margin-top:8px}}
 @media(prefers-reduced-motion:reduce){.say,#items li.struck,#ringing,.call.new i{transition:none;animation:none}}
+#home,#friends,#settings,#pause,#waiting,#choose{z-index:2}
+#choose{left:max(18px,3vw);top:50%;transform:translateY(-50%);width:min(560px,calc(100vw - 36px));max-height:calc(100dvh - 20px);overflow:auto}
+#whose,#heads{display:flex;gap:8px;flex-wrap:wrap}#whose{margin-top:12px}#choose .on{outline:4px solid #2c1408;outline-offset:-1px}#bodies{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.body{display:grid;align-content:start;gap:2px;padding:10px 11px;text-align:start;background:#f3e4bf;color:#2c1408;box-shadow:0 3px 0 #cbb27c}.body b{font-size:20px}.body em{font-style:normal;color:#2a6aa6;text-align:start}.body small{font-weight:500;font-size:13px;line-height:1.3;min-height:4em}.body table{margin:4px 0 0;font-size:12px}.body td{border:0;padding:1px 0}.body td:first-child{width:58px}.body i{display:block;height:8px;border-radius:8px;background:#dcc48f;overflow:hidden}.body u{display:block;height:100%;background:#3c8f43}
+.wear{display:flex;align-items:center;gap:10px;margin-top:13px;flex-wrap:wrap}.wear>b{width:44px}#shirts{display:flex;gap:7px;flex-wrap:wrap}#shirts button{width:44px;min-height:44px;padding:0;border-radius:50%;border:3px solid #fff6e2;box-shadow:0 0 0 2px #cbb27c}#shirts .on{outline:0;box-shadow:0 0 0 4px #2c1408}
+#level{background:#2c1408;color:#fff;border-radius:11px;padding:6px 12px 7px;font-weight:900;white-space:nowrap;font-size:14px}#level i{display:block;height:5px;border-radius:5px;background:#6a4a35;margin-top:2px;overflow:hidden}#xp{display:block;height:100%;background:#ffd23c}
+#codeChip{background:#2a6aa6;color:#fff;border-radius:11px;padding:6px 12px;font-weight:800;white-space:nowrap}#codeBig{letter-spacing:.1em}
+#nitro{width:168px;background:#2c1408;color:#fff;border-radius:13px;padding:6px 12px 9px;font-weight:800;display:grid;grid-template-columns:1fr auto;align-items:baseline}#nitro b{font-size:26px;line-height:1}#nitro small{font-size:13px}#nitro i{grid-column:1/-1;display:block;height:9px;border-radius:9px;background:#5b4030;overflow:hidden;margin-top:4px}#gas{display:block;height:100%;background:#ff8a1f}#nitro.on{background:#a8321e}
+.breath{position:absolute;width:58px;height:9px;margin-left:-29px;border-radius:9px;background:#2c1408;border:2px solid #2c1408;overflow:hidden}.breath i{display:block;height:100%;border-radius:9px;background:#6fc3ff}.breath.low i{background:#ff6a4a}
+#touch{display:none}.touch #touch{display:block}.touch #keys{display:none}#stick{position:absolute;left:18px;bottom:18px;width:136px;height:136px;border-radius:50%;background:#2c140855;border:3px solid #fff6e2b0;pointer-events:auto;touch-action:none}#stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#fff6e2}#pads{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:78px 78px;gap:10px;direction:rtl}#pads button{min-height:0;height:70px;padding:0 4px;font-size:15px;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;background:#2c1408c0;box-shadow:none;border:3px solid #fff6e2b0}#pads button:first-child{background:#c8452fe0}#pads .on{background:#e0a020}
+.touch #side{bottom:auto;top:62px}.touch #map{position:fixed;left:14px;top:106px;width:92px;height:92px}.touch #same{display:none}#choose .row{position:sticky;bottom:-16px;background:#fff6e2;padding:8px 0;margin-bottom:-12px;z-index:1}.touch #ringing{top:56px;transform:none;animation:none;left:50%;margin-left:-160px}.touch #done{top:auto;bottom:190px}html,body{overscroll-behavior:none}
+@media(max-width:560px){.touch #side{top:158px}.touch #map{top:158px}.touch #ringing{top:150px}#choose{top:auto;bottom:8px;transform:none;max-height:62dvh}.body small{display:none}.body b{font-size:17px}#level{display:none}}@media(max-height:560px){.body small{min-height:0}.wear{margin-top:8px}#choose .row{margin-top:10px}#bodies{margin-top:8px}}
 </style>
 </head>
 <body>
 <main id="stage">
   <canvas id="view" aria-label="The game: two movers, a house, a road and a workshop"></canvas>
+  <div class="breath" id="breath0" hidden><i></i></div><div class="breath" id="breath1" hidden><i></i></div>
   <div class="fix" id="fix0" hidden><b></b><i></i></div><div class="fix" id="fix1" hidden><b></b><i></i></div>
   <div id="says"></div>
   <section id="hud" hidden>
-    <div id="top"><ul id="items" aria-label="Things to move"></ul><div id="time" hidden>0:00</div><div id="right"><span class="cash" id="money"></span><button class="s" id="stop">Pause</button></div></div>
+    <div id="top"><ul id="items" aria-label="Things to move"></ul><div id="time" hidden>0:00</div><div id="right"><span id="codeChip" hidden>Code: <b id="codeBig"></b></span><span id="level"><span>Level 1</span><i><u id="xp"></u></i></span><span class="cash" id="money"></span><button class="s" id="stop">Pause</button></div></div>
     <div id="tip" role="status"></div>
     <button id="done" hidden>Done, get paid (G)</button>
     <div id="ringing" role="alert" hidden><b id="caller"></b><small id="callFrom"></small><em id="callKu" lang="ckb" dir="rtl"></em><span id="callEn"></span><div><button id="yes">Answer (T)</button><button class="s" id="no">Not now (Y)</button></div></div>
-    <div id="side"><div id="rope" hidden>Ropes<i><u id="power"></u></i></div><div id="goal" hidden><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 19-8-5-8 5z"/></svg><span id="goalText"></span></div><canvas id="map" width="336" height="336" aria-label="Map" hidden></canvas></div>
+     <div id="touch"><div id="stick" aria-label="Move"><i></i></div><div id="pads"><button data-key="KeyE">Grab</button><button data-key="KeyR">Up</button><button data-key="KeyF">Down</button><button data-key="Space">Jump</button></div></div>
+    <div id="side"><div id="nitro" hidden><span>Turbo</span><span><b id="speed">0</b> <small>km/h</small></span><i><u id="gas"></u></i></div><div id="rope" hidden>Ropes<i><u id="power"></u></i></div><div id="goal" hidden><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 19-8-5-8 5z"/></svg><span id="goalText"></span></div><canvas id="map" width="336" height="336" aria-label="Map" hidden></canvas></div>
     <div id="keys"><div class="keys" id="p1"></div><div class="keys" id="p2"></div></div>
   </section>
   <section class="card" id="home">
     <h1>Wara Wara<span lang="ckb" dir="rtl">وەرە وەرە!</span></h1>
     <p id="news" role="status" hidden></p>
-    <div class="menu"><button id="play" disabled>Play</button><button id="withFriends" class="b" disabled>Play with friends</button><button id="toSettings" class="s">Settings</button></div>
+    <div class="menu"><button id="play" disabled>Play</button><button id="withFriends" class="b" disabled>Play with friends</button><button id="toLook" class="s">Your character</button><button id="toSettings" class="s">Settings</button></div>
     <p id="loading" role="status">Loading…</p>
+  </section>
+  <section class="card" id="choose" hidden>
+    <h2>Who are you?</h2>
+    <div id="whose" role="group" aria-label="Whose character"></div>
+    <div id="bodies" role="group" aria-label="Body"></div>
+    <div class="wear"><b>Shirt</b><div id="shirts"></div></div>
+    <div class="wear"><b>Head</b><div id="heads"></div></div>
+    <div class="row"><button id="chosen">Start</button><button class="s" id="chooseBack">Back</button></div>
   </section>
   <section class="card" id="friends" hidden>
     <h2>Play with friends</h2>
-    <div class="menu"><button id="make">Make a game<small>you get a code for your friend</small></button></div>
+    <div class="menu"><button id="myLook" class="s">Your character</button><button id="make">Make a game<small>you get a code for your friend</small></button></div>
     <label for="code">Or type your friend’s code</label>
     <div class="join"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC12"><button id="join" class="b">Join</button></div>
     <p id="friendNews" role="status"></p>
@@ -110,6 +132,7 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
   <section class="card" id="settings" hidden>
     <h2>Settings</h2>
     <label class="line">Sound<input type="range" id="vol" min="0" max="100" step="5"></label>
+    <label class="line">Music<input type="range" id="tuneVol" min="0" max="100" step="5"></label>
     <label class="line">Picture<select id="picture"><option value="auto">Automatic</option><option value="high">Sharp</option><option value="low">Fast</option></select></label>
     <label class="line">Show the keys while playing<input type="checkbox" id="showKeys"></label>
     <table>
@@ -118,6 +141,7 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
       <tr><th>Grab, get in</th><td><kbd>E</kbd></td><td><kbd>Enter</kbd></td></tr>
       <tr><th>Lift up</th><td><kbd>R</kbd></td><td><kbd>P</kbd></td></tr>
       <tr><th>Put down, get out</th><td><kbd>F</kbd></td><td><kbd>L</kbd></td></tr>
+      <tr><th>Turbo, drift</th><td><kbd>E</kbd> <kbd>R</kbd></td><td><kbd>Enter</kbd> <kbd>P</kbd></td></tr>
       <tr><th>Jump, horn</th><td><kbd>Space</kbd></td><td><kbd>/</kbd></td></tr>
       <tr><th>Phone</th><td colspan="2"><kbd>T</kbd> yes <kbd>Y</kbd> no <kbd>Tab</kbd> list</td></tr>
     </table>
@@ -125,7 +149,7 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
   </section>
   <section class="card" id="pause" hidden>
     <h2>Pause</h2><p id="where" hidden></p>
-    <div class="menu"><button id="goOn">Go on</button><button class="s" id="book">Customers and equipment</button><button class="s" id="again2"></button><button class="s" id="pauseSet">Settings</button><button class="s" id="toHome">Home screen</button></div>
+    <div class="menu"><button id="goOn">Go on</button><button class="b" id="invite" hidden>Copy invite link</button><button class="s" id="book">Customers and equipment</button><button class="s" id="again2"></button><button class="s" id="pauseSet">Settings</button><button class="s" id="toHome">Home screen</button></div>
   </section>
   <section class="card" id="waiting" hidden><h2>Joining…</h2><p>Your friend’s game will open in a moment.</p><div class="row"><button class="s" id="leaveWait">Home screen</button></div></section>
   <section class="card" id="calls" hidden>
