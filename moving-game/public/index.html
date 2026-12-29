@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wara Wara</title>
+<meta name="claude:search" content="A funny co-op moving game. Two movers in Kurdish clothes carry a box, a fridge and a sofa out of a two-floor house, down the stairs and into a pickup without breaking them. 3D cutaway house in a warm animated-film look, for two players on one keyboard or one player with a computer helper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-arabic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Vazirmatn;src:url(vendor/vazirmatn-latin-wght-normal.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2605-2606}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#bfe0e6;color:#2c1408;color-scheme:light;font:16px/1.45 Vazirmatn,Tahoma,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#view{width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:800 17px/1.2 Vazirmatn,Tahoma,sans-serif;min-height:46px;padding:0 20px;border:0;border-radius:13px;background:#c8452f;color:#fff;cursor:pointer;box-shadow:0 4px 0 #8a2717}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #8a2717}
+button.b{background:#2a6aa6;box-shadow:0 4px 0 #174470}
+button.s{background:#fff6e2;color:#2c1408;box-shadow:0 3px 0 #c9b48b;min-height:40px;padding:0 14px;font-size:15px}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #ffd23c;outline-offset:3px}
+.card{position:absolute;background:#fff6e2;border-radius:24px;padding:26px 28px;box-shadow:0 14px 40px #40200a55}
+#menu{left:max(18px,4vw);top:50%;transform:translateY(-50%);width:min(430px,calc(100vw - 36px));max-height:calc(100dvh - 20px);overflow:auto}
+h1{margin:0;font-size:52px;font-weight:900;line-height:1;color:#c8452f}
+h1 span{display:block;font-size:30px;color:#2a6aa6;margin-top:6px;line-height:1.25}
+.card p{margin:12px 0 16px}
+.play{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.play button{min-height:66px;padding:6px 10px}
+.play small{display:block;font-weight:600;font-size:13px}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15px}
+th{text-align:start;font-weight:900}td,th{padding:5px 4px;border-top:1px solid #e8d6ae}
+kbd{display:inline-block;font:800 13px/1 Vazirmatn,Tahoma,sans-serif;background:#2c1408;color:#fff;border-radius:6px;padding:6px 8px;margin:1px}
+#hud{pointer-events:none;position:absolute;inset:0}
+#hud button{pointer-events:auto}
+#items{list-style:none;margin:0;padding:0;position:absolute;left:16px;top:14px;display:flex;gap:9px;flex-wrap:wrap}
+#items li{background:#fff6e2;border-radius:13px;padding:7px 13px 10px;width:112px}
+#items li.ok{background:#cfe8b9}#items li.ok b::after{content:" ✓"}
+#items li.struck{animation:hit .35s}
+@keyframes hit{30%{transform:translateX(-6px) rotate(-3deg)}70%{transform:translateX(6px) rotate(3deg)}}
+#items i{display:block;height:7px;border-radius:9px;background:#e3d0a4;overflow:hidden}#items u{display:block;height:100%}
+#time{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:34px;font-weight:900;line-height:1;background:#fff6e2;border-radius:13px;padding:8px 16px}
+#right{position:absolute;right:16px;top:14px;display:flex;gap:9px}
+.keys{position:absolute;bottom:14px;background:#fff6e2e6;border-radius:13px;padding:7px 12px;font-size:14px;font-weight:700}
+#p1{left:16px;border-inline-start:7px solid #c8452f}#p2{right:16px;border-inline-end:7px solid #2a6aa6}
+#says{position:absolute;inset:0;pointer-events:none}
+.say{position:absolute;transform:translate(-50%,-100%) scale(.3);opacity:0;transition:transform .2s cubic-bezier(.3,1.7,.5,1),opacity .15s;background:#fff;border-radius:16px;padding:6px 14px 8px;font-weight:800;font-size:19px;direction:rtl;white-space:nowrap}
+.say::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+.say.on{opacity:1;transform:translate(-50%,-100%)}
+.p0{color:#a8321e}.p1{color:#1f5486}.p2{color:#5b3f77}
+#end{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center}
+#stars{font-size:62px;line-height:1;color:#e8a020}
+#end h2{margin:10px 0 0;font-size:30px;font-weight:900;line-height:1.15}
+#end div:last-child{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+@media(prefers-reduced-motion:reduce){.say,#items li.struck{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="A house cut open, with a pickup outside"></canvas>
+  <div id="says"></div>
+  <section id="hud" hidden>
+    <ul id="items" aria-label="Things to move"></ul>
+    <div id="time">0:00</div>
+    <div id="right"><button class="s" id="mute">Sound on</button><button class="s" id="restart">Restart</button></div>
+    <div class="keys" id="p1"><kbd>W A S D</kbd> walk <kbd>E</kbd> grab <kbd>Space</kbd> jump</div>
+    <div class="keys" id="p2"><kbd>Arrows</kbd> walk <kbd>Enter</kbd> grab <kbd>/</kbd> jump</div>
+  </section>
+  <section class="card" id="menu">
+    <h1>Wara Wara<span lang="ckb" dir="rtl">وەرە وەرە!</span></h1>
+    <p>Grandma is moving house. Get the box, the fridge and the sofa into the pickup. The big things need both of you.</p>
+    <div class="play"><button id="two" disabled>2 players<small>one keyboard</small></button><button id="one" class="b" disabled>1 player<small>with a helper</small></button></div>
+    <p id="loading" role="status">Loading…</p>
+    <table>
+      <tr><th></th><th>Walk</th><th>Grab, let go</th><th>Jump</th></tr>
+      <tr><th style="color:#c8452f">Red</th><td><kbd>W A S D</kbd></td><td><kbd>E</kbd></td><td><kbd>Space</kbd></td></tr>
+      <tr><th style="color:#2a6aa6">Blue</th><td><kbd>Arrows</kbd></td><td><kbd>Enter</kbd></td><td><kbd>/</kbd></td></tr>
+    </table>
+  </section>
+  <section class="card" id="end" hidden>
+    <div id="stars" aria-hidden="true"></div><h2 id="verdict"></h2><p id="result"></p>
+    <div><button id="again">Play again</button><button class="s" id="back">Menu</button></div>
+  </section>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

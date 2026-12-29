@@ -1,0 +1,187 @@
+// The game world without any picture: two movers, the things they carry, and what happens to them.
+import * as L from './level.js';
+
+export const STEP = 1 / 60;
+const PLAYER = 1, SOLID = 2, ITEM = 4, FENCE = 8;        // who touches whom
+const groups = (is, hits) => (is << 16) | hits;
+const { hypot, min, max, abs, sin, cos, atan2, sign } = Math;
+const clamp = (v, a, b) => min(b, max(a, v));
+const RIDE = .82;                                         // height of a mover's middle above the ground
+const REACH = 1.25, HAND = .5, STRENGTH = 350;
+
+export const rotate = (q, v) => {
+  const [x, y, z] = v, ix = q.w * x + q.y * z - q.z * y, iy = q.w * y + q.z * x - q.x * z, iz = q.w * z + q.x * y - q.y * x, iw = -q.x * x - q.y * y - q.z * z;
+  return [ix * q.w - iw * q.x - iy * q.z + iz * q.y, iy * q.w - iw * q.y - iz * q.x + ix * q.z, iz * q.w - iw * q.z - ix * q.y + iy * q.x];
+};
+const turnTo = (from, to, most) => { let d = (to - from) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return from + clamp(d, -most, most); };
+
+export function createSim(R) {
+  const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
+  const queue = new R.EventQueue(true), events = [], byCollider = new Map();
+  const say = (type, data) => events.push({ type, ...data });
+
+  const fixed = (desc, g) => world.createCollider(desc.setFriction(.55).setCollisionGroups(g));
+  for (const s of L.solids) fixed(R.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setTranslation(s.x, s.y, s.z), groups(SOLID, PLAYER | ITEM));
+  for (const s of L.hidden) fixed(R.ColliderDesc.cuboid(s.hx, s.hy, s.hz).setTranslation(s.x, s.y, s.z), groups(FENCE, s.who === 'player' ? PLAYER : PLAYER | ITEM));
+  for (const w of L.wedges) {
+    const p = []; for (const z of [w.z0, w.z1]) p.push(w.x0, w.y0, z, w.x1, w.y1, z, ...(w.y0 > w.y1 ? [w.x0, 0, z] : [w.x1, 0, z]));
+    fixed(R.ColliderDesc.convexHull(new Float32Array(p)).setFriction(.35), groups(SOLID, PLAYER | ITEM)).setFriction(.35);
+  }
+  { // the sloping handrail on the open side of the stairs
+    const s = L.STAIR, a = atan2(L.FLOOR, s.x1 - s.x0), len = hypot(L.FLOOR, s.x1 - s.x0);
+    fixed(R.ColliderDesc.cuboid(len / 2, .35, .04).setTranslation((s.x0 + s.x1) / 2, L.FLOOR / 2 + .38, s.z1 + .0).setRotation({ x: 0, y: 0, z: -sin(a / 2), w: cos(a / 2) }), groups(SOLID, PLAYER | ITEM));
+  }
+
+  const items = L.items.map(def => {
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...def.at).setRotation({ x: 0, y: sin(def.yaw / 2), z: 0, w: cos(def.yaw / 2) }).setLinearDamping(.15).setAngularDamping(.6).setCcdEnabled(true));
+    const [hx, hy, hz] = def.half, r = .04;
+    const collider = world.createCollider(R.ColliderDesc.roundCuboid(hx - r, hy - r, hz - r, r).setMass(def.mass).setFriction(.32).setRestitution(.08).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.mass * 40), body);
+    const it = { ...def, body, collider, holders: [], health: 100, hitAt: -9, loaded: false, home: def.at };
+    byCollider.set(collider.handle, it); setSolid(it, true); return it;
+  });
+  /** A carried item passes through the movers, a loose one does not. */
+  function setSolid(it, yes) { it.collider.setCollisionGroups(groups(ITEM, SOLID | FENCE | ITEM | (yes ? PLAYER : 0))); }
+
+  const players = L.starts.map(([x, y, z], n) => {
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y + RIDE, z).lockRotations().setLinearDamping(0));
+    const collider = world.createCollider(R.ColliderDesc.capsule(.27, .27).setMass(62).setFriction(0).setCollisionGroups(groups(PLAYER, PLAYER | SOLID | ITEM | FENCE)), body);
+    const p = { n, body, collider, yaw: 0, item: null, grip: null, stun: 0, ground: true, wait: 0, air: 0, pull: 0, strain: 0, hand: [x, y + 1, z], want: [0, 0], home: [x, y, z] };
+    byCollider.set(collider.handle, p); return p;
+  });
+
+  let time = 0, running = true;
+
+  const gripWorld = p => { const b = p.item.body, t = b.translation(), v = rotate(b.rotation(), p.grip); return [t.x + v[0], t.y + v[1], t.z + v[2]]; };
+  const tall = it => { const q = it.body.rotation(), e = [0, 1, 2].map(i => abs(rotate(q, [+(i === 0), +(i === 1), +(i === 2)])[1])); return e[0] * it.half[0] + e[1] * it.half[1] + e[2] * it.half[2]; };
+
+  /** The best place on any item in reach: the middle of a side that faces sideways and is still free. */
+  function findGrip(p) {
+    const t = p.body.translation(); let best = null;
+    for (const it of items) {
+      if (it.light && it.holders.length) continue;
+      const b = it.body.translation(), q = it.body.rotation();
+      if (it.light) { const d = hypot(b.x - t.x, b.z - t.z) - it.half[0]; if (d < REACH && abs(b.y - t.y) < 1.2 && (!best || d < best.d)) best = { it, grip: [0, 0, 0], d }; continue; }
+      for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+        const n = [0, 0, 0]; n[a] = s; const w = rotate(q, n); if (abs(w[1]) > .75) continue;
+        const grip = n.map((v, i) => v * it.half[i]);
+        if (it.holders.some(h => h.grip.every((v, i) => abs(v - grip[i]) < .01))) continue;
+        const g = rotate(q, grip), x = b.x + g[0] - t.x, y = b.y + g[1] - t.y, z = b.z + g[2] - t.z, d = hypot(x, z);
+        if (abs(y) > 1.1 || d > REACH) continue;
+        const away = (x * w[0] + z * w[2]) > .1 ? .5 : 0;   // do not reach through the item
+        if (!best || d + away < best.d) best = { it, grip, d: d + away };
+      }
+    }
+    return best;
+  }
+  function grab(p) {
+    const f = findGrip(p); if (!f) return say('miss', { n: p.n });
+    p.item = f.it; p.grip = f.grip; p.wait = .5; f.it.holders.push(p); f.it.loaded = false; setSolid(f.it, false); f.it.body.wakeUp();
+    say('grab', { n: p.n, item: f.it });
+  }
+  function release(p, why) {
+    const it = p.item; if (!it) return;
+    it.holders.splice(it.holders.indexOf(p), 1); p.item = p.grip = null; p.strain = 0;
+    if (!it.holders.length) { const v = it.body.linvel(), k = it.light ? 1 : .45; it.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true); }
+    if (!it.holders.length) it.freeAt = time;             // becomes solid for movers once nobody stands in it
+    say(why, { n: p.n, item: it });
+  }
+  function knock(p, x, z, how) { if (p.stun > 0) return; if (p.item) release(p, 'slip'); p.stun = 1.1; p.body.setLinvel({ x, y: 2.2, z }, true); say(how, { n: p.n }); }
+
+  function movePlayer(p, input) {
+    const b = p.body, t = b.translation(), v = b.linvel(), m = 62;
+    if (t.y < -4) { b.setTranslation({ x: p.home[0], y: p.home[1] + 2, z: p.home[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+    p.stun = max(0, p.stun - STEP);
+    let x = clamp(input.x || 0, -1, 1), z = clamp(input.z || 0, -1, 1); const l = hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    if (p.stun > 0) x = z = 0;
+    p.want = [x, z];
+
+    // stay a little above the ground, so steps and slopes are smooth
+    const hit = world.castRay(new R.Ray(t, { x: 0, y: -1, z: 0 }), RIDE + .5, true, undefined, groups(0xffff, SOLID | ITEM), undefined, b, c => !p.item || c.handle !== p.item.collider.handle);
+    const far = hit ? hit.timeOfImpact : 9; p.ground = far < RIDE + .22; p.air = max(0, p.air - STEP);
+    if (input.jump && p.ground && !p.air && v.y < 1 && !p.stun && (!p.item || p.item.light)) { b.setLinvel({ x: v.x, y: 4.7, z: v.z }, true); p.air = .3; say('jump', { n: p.n }); }
+    let fy = 0; if (p.ground && !p.air) fy = m * clamp(9.81 + 260 * (RIDE - far) - 30 * v.y, -10, 60);
+
+    const it = p.item, partner = it && it.holders.length > 1;
+    const speed = !it ? 4.3 : it.light ? 3.7 : partner ? 2.7 : 1.5, push = p.ground ? (p.stun ? 380 : 1500) : 250;
+    let sx = x * speed, sz = z * speed;
+    if (it && !it.light) {                                 // the further it stretches, the less you can pull away
+      const g = gripWorld(p), ex = t.x + sin(p.yaw) * HAND - g[0], ez = t.z + cos(p.yaw) * HAND - g[2], gap = hypot(ex, ez);
+      if (gap > .1) { const out = (sx * ex + sz * ez) / gap, cut = out > 0 ? out * clamp((gap - .15) / .75, 0, 1) : 0; sx -= ex / gap * cut; sz -= ez / gap * cut; }
+      p.pull = gap > .72 ? p.pull + STEP : max(0, p.pull - STEP * 2);
+    } else p.pull = 0;
+    let fx = clamp((sx - v.x) * m * 14, -push, push), fz = clamp((sz - v.z) * m * 14, -push, push);
+
+    if (it) {
+      const ib = it.body, c = ib.translation();
+      if (it.light) {
+        if (l > .1) p.yaw = turnTo(p.yaw, atan2(x, z), 9 * STEP);
+        const reach = HAND + it.half[0], tx = t.x + sin(p.yaw) * reach, ty = t.y + .12, tz = t.z + cos(p.yaw) * reach, dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, d = hypot(dx, dy, dz);
+        if (d > 1.15 && !(p.wait > 0)) return release(p, 'slip');
+        const k = min(16, 7 / max(d, .01)); ib.setLinvel({ x: dx * k, y: dy * k, z: dz * k }, true);
+        const q = ib.rotation(), up = rotate(q, [0, 1, 0]), side = rotate(q, [0, 0, 1]), da = turnTo(0, p.yaw - atan2(side[0], side[2]), 9);
+        const quarter = da - Math.round(da / (Math.PI / 2)) * Math.PI / 2; ib.setAngvel({ x: up[2] * 9, y: quarter * 10, z: -up[0] * 9 }, true);
+        p.hand = [c.x, c.y, c.z]; p.strain = .15;
+      } else {
+        const g = gripWorld(p), dirTo = atan2(c.x - t.x, c.z - t.z); p.yaw = turnTo(p.yaw, dirTo, 7 * STEP);
+        const hold = t.y - RIDE + clamp(tall(it) + .2, .68, 1.2);
+        const ex = t.x + sin(p.yaw) * HAND - g[0], ey = hold - g[1], ez = t.z + cos(p.yaw) * HAND - g[2], gap = hypot(ex, ez);
+        const av = ib.angvel(), lv = ib.linvel(), rx = g[0] - c.x, ry = g[1] - c.y, rz = g[2] - c.z;
+        const gx = lv.x + av.y * rz - av.z * ry, gy = lv.y + av.z * rx - av.x * rz, gz = lv.z + av.x * ry - av.y * rx;
+        p.strain = clamp(gap * 1.1 + (partner ? .3 : .75), 0, 1); p.hand = g;
+        if ((gap > 1.3 || abs(ey) > 1.35 || p.pull > .8) && !(p.wait > 0)) return knock(p, -ex * 1.5, -ez * 1.5, 'tumble');
+        const M = it.mass * .5, k = 75, cc = 11, most = 620;
+        const hx = clamp(M * (k * ex + cc * (v.x - gx)), -most, most), hz = clamp(M * (k * ez + cc * (v.z - gz)), -most, most);
+        const lift = clamp(M * (9.81 + k * ey - cc * gy), 0, STRENGTH);
+        ib.applyImpulseAtPoint({ x: hx * STEP, y: lift * STEP, z: hz * STEP }, { x: g[0], y: g[1], z: g[2] }, true);
+        fx -= hx * .75; fz -= hz * .75;                     // the item pulls back on the mover
+      }
+    } else if (l > .1) p.yaw = turnTo(p.yaw, atan2(x, z), 12 * STEP);
+    p.wait = max(0, p.wait - STEP);
+    b.applyImpulse({ x: fx * STEP, y: fy * STEP, z: fz * STEP }, true);
+  }
+
+  /** Two people keep a big thing from rolling over between them. */
+  function steady(it) {
+    if (it.light || !it.holders.length) return;
+    const b = it.body, q = b.rotation(), a = b.angvel(), I = it.mass * (it.half[0] ** 2 + it.half[1] ** 2 + it.half[2] ** 2) / 3, ax = it.holders[0].grip.map(v => sign(v)), n = rotate(q, ax);
+    let best = [0, 1, 0], top = -1; for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const e = [0, 0, 0]; e[i] = s; if (abs(ax[i]) > .5) continue; const w = rotate(q, e); if (w[1] > top) { top = w[1]; best = w; } }
+    const roll = (best[2] * n[0] - best[0] * n[2]) , k = 95 * roll;        // up x best, along the carrying line
+    const d = it.holders.length > 1 ? 7 : 4;
+    b.applyTorqueImpulse({ x: I * STEP * (-n[0] * k * -1 - a.x * d), y: I * STEP * (-n[1] * k * -1 - a.y * d), z: I * STEP * (-n[2] * k * -1 - a.z * d) }, true);
+  }
+
+  function step(inputs) {
+    events.length = 0;
+    if (running) time += STEP;
+    players.forEach((p, n) => {
+      const i = inputs[n] || {};
+      if (i.grab && p.stun <= 0) p.item ? release(p, 'drop') : grab(p);
+      movePlayer(p, i);
+    });
+    items.forEach(steady);
+    const before = items.map(it => it.body.linvel());
+    world.step(queue);
+    queue.drainContactForceEvents(e => {
+      for (const [h, o] of [[e.collider1(), e.collider2()], [e.collider2(), e.collider1()]]) {
+        const it = byCollider.get(h); if (!it?.half) continue;
+        const other = byCollider.get(o), i = items.indexOf(it), now = it.body.linvel(), kick = hypot(now.x - before[i].x, now.y - before[i].y, now.z - before[i].z);   // a knock changes the speed, pressure does not
+        if (other && !other.half) { const v = before[i], s = hypot(v.x, v.y, v.z); if (s > 3.6 && !it.light) knock(other, v.x * .7, v.z * .7, 'squash'); continue; }
+        if (kick < 1.3 || time - it.hitAt < .22) continue;
+        it.hitAt = time; const harm = min(30, (kick - 1) * (it.light ? 3 : 4)); it.health = max(0, it.health - harm);
+        say('hit', { item: it, kick, harm });
+      }
+    });
+    for (const it of items) {
+      const c = it.body.translation(), v = it.body.linvel();
+      if (c.y < -4) { it.body.setTranslation({ x: it.home[0], y: it.home[1] + .5, z: it.home[2] }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+      if (it.freeAt != null && !it.holders.length) { const clear = players.every(p => { const t = p.body.translation(); return hypot(t.x - c.x, t.z - c.z) > .5 + max(it.half[0], it.half[2]) || abs(t.y - c.y) > 1.6; }); if (clear || time - it.freeAt > .35) { setSolid(it, true); it.freeAt = null; } }
+      const was = it.loaded, b = L.BED;
+      const lying = !it.holders.length && c.x > b.x0 && c.x < b.x1 && c.z > b.z0 && c.z < b.z1 && c.y > b.y && hypot(v.x, v.y, v.z) < .5;
+      it.still = lying ? (it.still || 0) + STEP : 0; it.loaded = it.still > .4;
+      if (it.loaded && !was) say('loaded', { item: it });
+    }
+    if (running && items.every(i => i.loaded)) { running = false; say('win', { time }); }
+    return events;
+  }
+  return { world, players, items, step, findGrip, gripWorld, get time() { return time; }, get running() { return running; } };
+}

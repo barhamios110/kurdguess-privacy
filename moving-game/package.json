@@ -1,0 +1,9 @@
+{
+  "name": "wara-wara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Two movers, one pickup: a funny co-op carrying game",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}
