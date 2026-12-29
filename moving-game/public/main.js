@@ -12,7 +12,7 @@ import { createTown, ropeMan } from './town.js';
 import { SHOP, TEA, HALF, lots, coins, spokes, ring as RINGROAD, inner } from './map.js';
 import { createView } from './view.js';
 import { setPaint } from './art.js';
-import { wake, play, volume, engine, music, tune, rain, voice, quiet } from './sound.js';
+import { wake, play, volume, engine, music, tune, rain, voice, quiet, spoken } from './sound.js';
 import { BUILDS, SHIRTS, HEADS, LOOKS, TWO, cleanLook, buildOf } from './people.js';
 import { connect, newCode, cleanCode } from './net.js';
 
@@ -50,8 +50,9 @@ const online = () => mode === 'host' || mode === 'guest', me = () => mode === 'g
 /* everything that is heard and seen for a moment also goes to the friend */
 const out = []; let seq = 0;
 const bubbles = [0, 1, 2].map(i => { const d = el('div', '', 'say p' + i); d.lang = 'ckb'; $('says').append(d); return { d, left: 0, quiet: 0 }; });
-const doers = { play, flash: () => view.flash(), puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; const said = set.voices ? voice(['aha', 'jaha', tone > 250 ? 'woman' : 'man'][who], text) : 0; b.d.textContent = text; b.left = Math.max(long, said + .3); b.d.classList.add('on'); if (!said) play('talk', tone); } };
+const doers = { play, flash: () => view.flash(), puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; const said = set.voices ? voice(who < 2 ? ['aha', 'jaha'][who] : sexOf(job), text, who === 2 && job.person.pitch) : 0; b.d.textContent = text; b.left = Math.max(long, said + .3); b.d.classList.add('on'); if (!said) play('talk', tone); } };
 function fx(name, ...a) { doers[name](...a); if (mode === 'host') { out.push([++seq, name, ...a.map(v => typeof v === 'number' ? round(v * 100) / 100 : v)]); if (out.length > 14) out.shift(); } }
+const sexOf = j => j.person.woman ? 'woman' : 'man';
 function speak(who, kind, sure, text) { const b = bubbles[who]; if (!sure && (b.left > 0 || b.quiet > 0)) return; const l = LINES[kind].length > 1 ? LINES[kind].filter(t => t !== b.last) : LINES[kind]; b.quiet = 3.4; fx('say', who, b.last = text ?? l[floor(random() * l.length)], [150, 205, job.person.woman ? 290 : 175][who], text ? 2.8 : 1.9); }
 const hush = () => quiet() || bubbles.forEach(b => { b.left = b.quiet = 0; b.d.classList.remove('on'); }), shakes = {};
 
@@ -93,9 +94,9 @@ const spentNow = () => (phase === 'house' ? 0 : spent.house || 0) + (phase === '
 function restart() { if (phase === 'house') wipe(job.who, goHouse); else if (phase === 'town') wipe(load.length ? 'Again, slowly' : 'The workshop', () => load.length ? goTown(job.id, load) : goTown()); else if (phase === 'shop') wipe('The workshop', goShop); }
 
 /* the phone */
-const queue = []; let call = null, callWait = 4, ringIn = 0;
+const queue = []; let talkAt, call = null, callWait = 4, ringIn = 0;
 function phone(dt) {
-  if (call) { call.left -= dt; if ((ringIn -= dt) < 0) { fx('play', 'ring', 0); ringIn = 2.4; } if (call.left < 0) { tell(`You missed a call from ${call.job.who}.`); endCall(); } return; }
+  if (call) { call.left -= dt; if ((ringIn -= dt) < 0) { fx('play', 'ring', 0); ringIn = call.rang ? 2.4 : 1.6 + (set.voices && spoken(sexOf(call.job), call.job.call, call.job.person.pitch)); call.rang = true; } if (call.left < 0) { tell(`You missed a call from ${call.job.who}.`); endCall(); } return; }
   if ((callWait -= dt) > 0 || queue.length > 2) return; const busyWith = j => queue.includes(j.id) || j.id === job.id && (phase !== 'town' || load.length), fresh = PLACES.flatMap((p, n) => isOpen(n, game.stars) ? calling(p, game.stars, level()) : []).filter(j => !busyWith(j)), old = JOBS.filter(j => j.id in game.stars && !busyWith(j)), from = fresh.length ? fresh : old;
   if (!from.length) return void (callWait = 10); const j = from.find(j => j.boss && !(j.id in game.stars)) ?? from[floor(random() * from.length)]; call = { job: j, left: j.boss ? 26 : 17 }; ringIn = 0;
 }
@@ -304,7 +305,7 @@ function paper() {
   { const small = !!now.T && ($('stage').classList.contains('touch') || innerHeight < 620); if (changed('o', [u.o, job.id, small])) { $('goals').hidden = !u.o || !!small; if (u.o) $('goals').replaceChildren(...goalsOf(job).map((g, i) => goalLine(g.text, u.o[i]))); } }
   const drives = now.T && (mode === 'same' ? p.some(q => q[0] === 0) : p[me()][0] === 0); $('nitro').hidden = !drives; if (drives) { $('gas').style.width = now.T[13] * 100 + '%'; $('nitro').classList.toggle('on', !!now.T[15]); $('speed').textContent = round(abs(now.T[4]) * 5); }
   $('rope').hidden = !u.r; if (u.r) { $('power').style.width = u.r[0] + '%'; $('rope').classList.toggle('tired', !!u.r[1]); $('rope').classList.toggle('on', !!now.T?.[10]); }
-  if (changed('k', u.k && u.k[0])) { $('ringing').hidden = !u.k; if (u.k) { const j = jobOf(u.k[0]); $('caller').textContent = j.who; $('callKu').textContent = j.call; $('callEn').textContent = j.say; $('callFrom').textContent = `${j.boss ? 'Big job! ' : ''}${placeOf(j).name}, ${j.items.length} things`; $('ringing').classList.toggle('boss', !!j.boss); } }
+  if (changed('k', u.k && u.k[0])) { $('ringing').hidden = !u.k; clearTimeout(talkAt); quiet('phone'); if (u.k && set.voices) { const j = jobOf(u.k[0]); talkAt = setTimeout(() => { if (openSheet === null) voice(sexOf(j), j.call, j.person.pitch, true); }, 900); } if (u.k) { const j = jobOf(u.k[0]); $('caller').textContent = j.who; $('callKu').textContent = j.call; $('callEn').textContent = j.say; $('callFrom').textContent = `${j.boss ? 'Big job! ' : ''}${placeOf(j).name}, ${j.items.length} things`; $('ringing').classList.toggle('boss', !!j.boss); } }
   const mans = mode === 'same' ? [0, 1] : [me()], modes = mans.map(i => now.T ? [i, ['drive', 'ropes'][p[i][0]] ?? 'foot', p[i][10]] : [i, 'room', p[i][12] >= 0 ? items[p[i][12]]?.alive || items[p[i][12]]?.ball ? 3 : 2 : phase === 'shop' && p[i][16] >= 0 ? 1 : nearFuss(p[i])]);
   if (changed('h', [modes, set.keys, mode])) [0, 1].forEach(n => { const m = modes[n], b = $('p' + (n + 1)); b.hidden = !m || !set.keys; if (m) b.replaceChildren(...hints(n, m[1], m[2]).flatMap(([k, t]) => [el('kbd', k), ` ${t} `])); });
   { const m = modes[0], where = m[1] === 'foot' ? ['foot', 'car', 'tea'][m[2]] : m[1] === 'room' ? ['room', 'fix', 'carry', 'alive', 'fix', 'pet'][m[2]] : m[1]; if (changed('pads', where)) [...$('pads').children].forEach((b, i) => { b.textContent = PADS[where][i]; b.hidden = !PADS[where][i]; }); }

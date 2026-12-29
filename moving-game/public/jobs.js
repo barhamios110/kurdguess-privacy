@@ -142,7 +142,9 @@ export const PLACES = [
     early(job('bath', 'Grandpa in the bath', 'هێشتا خۆم دەشۆم! حەوزەکە ببەن!', 'I am still washing! Take the tub anyway!', 480, 450, 4, man('#8fc4d8', '#f1f1ec', '#2f72b0', { hair: '#f1f1ec', moustache: true, round: 1.25 }), [attic('bathtub', -9.7, .7), up('sewing', -9.6, .4), low('fishbowl', 1.4, 1.4), up('lamp', 2.6, 1.2)]), .5),
     boss(10, 'castle', job('palace', 'The snow queen', 'کۆشکەکەم خەریکە دەتوێتەوە! خێرا!', 'My palace is melting! Quick!', 600, 560, 3, woman('#dfeaf5', '#8fc4d8', '#ffffff', { hair: '#ffffff', round: .95 }), [up('bathtub', -9.6, .7), up('piano', -8.2, -1.3), up('generator', -4, -1.4), up('teaset', -3.6, 1.7), up('chandelier', -10.8, 1.6), up('balloons', -10.8, -1.6)])) ] },
 ];
-export const JOBS = PLACES.flatMap(p => { p.jobs = p.jobs.map(j => ({ ...j, plan: j.plan ?? p.plan, env: p.env, place: p.id })); return p.jobs; });
+/** How high each customer speaks: above 1 is young, below 1 is old. The other men take turns. */
+const VOICE = { grandma: .94, bride: 1.14, birthday: 1.32, gulala: 1, khanzad: .84, bigwedding: 1.05, cheese: .97, painter: 1.12, ghost: .88, museum: .92, doctor: 1.07, palace: 1.03, haji: .84, kawa: .87, prince: .85, dervish: .86, bath: .82, student: 1.2, games: 1.17 }; let n = 0;
+export const JOBS = PLACES.flatMap(p => { p.jobs = p.jobs.map(j => ({ ...j, plan: j.plan ?? p.plan, env: p.env, place: p.id, person: { ...j.person, pitch: VOICE[j.id] ?? [.92, 1.1, .87, 1.16, .95, 1.06][n++ % 6] } })); return p.jobs; });
 /** A place opens when two customers of the place before it are done. In a place, two customers call at a time. */
 export const isOpen = (n, stars) => n === 0 || PLACES[n].jobs.some(j => j.id in stars) || PLACES[n - 1].jobs.filter(j => j.id in stars).length >= 2;
 /** Big jobs wait for their level, and then they come first. */
