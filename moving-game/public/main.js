@@ -12,7 +12,7 @@ import { createTown, ropeMan } from './town.js';
 import { SHOP, TEA, HALF, lots, coins, spokes, ring as RINGROAD, inner } from './map.js';
 import { createView } from './view.js';
 import { setPaint } from './art.js';
-import { wake, play, volume, engine, music, tune, rain } from './sound.js';
+import { wake, play, volume, engine, music, tune, rain, voice, quiet } from './sound.js';
 import { BUILDS, SHIRTS, HEADS, LOOKS, TWO, cleanLook, buildOf } from './people.js';
 import { connect, newCode, cleanCode } from './net.js';
 
@@ -33,7 +33,7 @@ const LINES = {
   guest: ['ئاگات لێ بێت!', 'وای ماڵم وێران بوو!', 'هێواش، هێواش!', 'ئەوە زۆر گرانە!'], hello: ['بەخێربێن! سەرەتا چا بخۆنەوە!', 'سوپاس کە هاتن!'], bye: ['خوا دەستتان خۆش بکات!'],
 };
 
-const read1 = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, saved = read1('wara1'), set = { sound: 70, music: 45, picture: 'auto', keys: true, ...read1('wara1set') };
+const read1 = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, saved = read1('wara1'), set = { sound: 70, music: 45, picture: 'auto', keys: true, voices: true, ...read1('wara1set') };
 const game = { money: saved.money || 0, stars: saved.stars || {}, perks: saved.perks || {}, paint: saved.paint || 'teal', paints: saved.paints || ['teal'], car: saved.car || 'pickup', cars: saved.cars || ['pickup'], turn: saved.turn || 0, coins: saved.coins || [], xp: saved.xp || 0, goals: saved.goals || {}, looks: LOOKS.map((d, i) => cleanLook(saved.looks?.[i], d)) };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, save = () => store('wara1', game), paintNow = (id = game.paint) => setPaint(PAINTS.find(p => p[0] === id)?.[1] ?? PAINTS[0][1]);
 const iqd = v => round(v).toLocaleString('en-US') + ' IQD', clock = s => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`, jobOf = id => JOBS.find(j => j.id === id), placeOf = j => PLACES.find(p => p.id === j.place);
@@ -50,10 +50,10 @@ const online = () => mode === 'host' || mode === 'guest', me = () => mode === 'g
 /* everything that is heard and seen for a moment also goes to the friend */
 const out = []; let seq = 0;
 const bubbles = [0, 1, 2].map(i => { const d = el('div', '', 'say p' + i); d.lang = 'ckb'; $('says').append(d); return { d, left: 0, quiet: 0 }; });
-const doers = { play, flash: () => view.flash(), puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; b.d.textContent = text; b.left = long; b.d.classList.add('on'); play('talk', tone); } };
+const doers = { play, flash: () => view.flash(), puff: (...a) => view.puff(...a), shake: k => view.shake(k), knock: n => { shakes[n] = 1; }, say: (who, text, tone, long) => { const b = bubbles[who]; const said = set.voices ? voice(['aha', 'jaha', tone > 250 ? 'woman' : 'man'][who], text) : 0; b.d.textContent = text; b.left = Math.max(long, said + .3); b.d.classList.add('on'); if (!said) play('talk', tone); } };
 function fx(name, ...a) { doers[name](...a); if (mode === 'host') { out.push([++seq, name, ...a.map(v => typeof v === 'number' ? round(v * 100) / 100 : v)]); if (out.length > 14) out.shift(); } }
-function speak(who, kind, sure, text) { const b = bubbles[who]; if (!sure && (b.left > 0 || b.quiet > 0)) return; const l = LINES[kind]; b.quiet = 3.4; fx('say', who, text ?? l[floor(random() * l.length)], [150, 205, job.person.woman ? 290 : 175][who], text ? 2.8 : 1.9); }
-const hush = () => bubbles.forEach(b => { b.left = b.quiet = 0; b.d.classList.remove('on'); }), shakes = {};
+function speak(who, kind, sure, text) { const b = bubbles[who]; if (!sure && (b.left > 0 || b.quiet > 0)) return; const l = LINES[kind].length > 1 ? LINES[kind].filter(t => t !== b.last) : LINES[kind]; b.quiet = 3.4; fx('say', who, b.last = text ?? l[floor(random() * l.length)], [150, 205, job.person.woman ? 290 : 175][who], text ? 2.8 : 1.9); }
+const hush = () => quiet() || bubbles.forEach(b => { b.left = b.quiet = 0; b.d.classList.remove('on'); }), shakes = {};
 
 /* the picture of a moment, as plain numbers */
 const roomShot = () => ({ t: sim.time, z: sim.zone,
@@ -161,7 +161,7 @@ function mirror() {
   $('bodies').replaceChildren(...BUILDS.map((B, i) => { const b = press(el('button', null, 'body'), l[0] === i), n = el('b', B.name), k = el('em', B.ku), t = el('table'); k.lang = 'ckb'; k.dir = 'rtl'; for (const [q, name] of ['Speed', 'Strength', 'Energy'].entries()) { const r = el('tr'), d = el('td'); const bar = el('i'), f = el('u'); f.style.width = B.bars[q] * 20 + '%'; bar.append(f); d.append(bar); r.append(el('td', name), d); t.append(r); } b.append(n, k, el('small', B.what), t); b.onclick = () => pick(0, i); return b; }));
   $('shirts').replaceChildren(...SHIRTS.map((c, i) => { const b = press(el('button'), l[1] === i); b.style.background = c; b.setAttribute('aria-label', `Shirt ${i + 1}`); b.onclick = () => pick(1, i); return b; })); $('heads').replaceChildren(...HEADS.map(([n, , lv], i) => { const locked = lv > level(), b = press(el('button', locked ? `${n}, level ${lv}` : n, 's'), l[2] === i); b.disabled = locked; b.onclick = () => pick(2, i); return b; }));
 }
-let setBack = 'home'; const openSettings = back => { setBack = back; $('tuneVol').value = set.music; $('vol').value = set.sound; $('picture').value = set.picture; $('showKeys').checked = set.keys; sheet('settings'); };
+let setBack = 'home'; const openSettings = back => { setBack = back; $('tuneVol').value = set.music; $('vol').value = set.sound; $('picture').value = set.picture; $('showKeys').checked = set.keys; $('realVoices').checked = set.voices; sheet('settings'); };
 function apply() { volume(set.sound / 100); music(set.music / 100); view.sharp = { auto: 0, high: 2, low: .7 }[set.picture]; $('stage').classList.toggle('nokeys', !set.keys); store('wara1set', set); }
 function pause() { if (busy || !scene.n || openSheet || phase === 'home') return; $('where').textContent = mode === 'host' ? `Code for your friend: ${code}` : mode === 'guest' ? 'You are playing with a friend.' : ''; $('where').hidden = !online(); $('invite').hidden = mode !== 'host' || !code || !!window.claude; $('again2').hidden = mode === 'guest'; $('again2').textContent = phase === 'town' && !load.length ? 'Tow me to the workshop' : phase === 'town' ? 'Try this drive again' : 'Start this part again'; $('book').hidden = mode === 'guest'; sheet('pause'); }
 function goOn() { sheet(null); if (mode !== 'guest') { live = true; bank = 0; } }
@@ -367,7 +367,7 @@ function talk(dt) {
 /* buttons */
 const on = (id, f) => { $(id).onclick = e => { e.currentTarget.blur(); play('click'); f(e); }; };
 on('play', () => choose('Start', () => start('solo'))); on('chosen', () => chosen()); on('myLook', () => choose('Done', toFriends)); on('toLook', () => choose('Done', () => sheet('home'))); on('withFriends', () => { $('friendNews').textContent = ''; toFriends(); }); on('toSettings', () => openSettings('home')); on('toLevels', () => levels(() => { play('click'); sheet('home'); })); on('pauseLevels', () => levels(() => { play('click'); sheet('pause'); })); const both = () => start('same'); both.two = true; on('same', () => choose('Start', both)); $('tuneVol').oninput = e => { set.music = +e.target.value; apply(); }; on('invite', async () => { const b = $('invite'); try { await navigator.clipboard.writeText(inviteLink()); b.textContent = 'Copied! Send it to your friend'; } catch { b.textContent = inviteLink(); } }); touchPad(); on('make', host); on('join', join); on('friendsBack', () => sheet('home')); $('code').oninput = e => { e.target.value = cleanCode(e.target.value); }; $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); join(); } };
-$('vol').oninput = e => { set.sound = +e.target.value; apply(); }; $('vol').onchange = () => play('coin'); $('picture').onchange = e => { set.picture = e.target.value; apply(); }; $('showKeys').onchange = e => { set.keys = e.target.checked; apply(); }; on('setDone', () => sheet(setBack));
+$('vol').oninput = e => { set.sound = +e.target.value; apply(); }; $('vol').onchange = () => play('coin'); $('picture').onchange = e => { set.picture = e.target.value; apply(); }; $('showKeys').onchange = e => { set.keys = e.target.checked; apply(); }; $('realVoices').onchange = e => { set.voices = e.target.checked; apply(); }; on('setDone', () => sheet(setBack));
 on('stop', pause); on('goOn', goOn); on('again2', restart); on('book', () => { page = max(0, PLACES.findIndex(p => p.jobs.some(j => j.id === queue[0]))); calls(); }); on('pauseSet', () => openSettings('pause')); on('toHome', () => home()); on('leaveWait', () => home());
 on('callsBack', goOn); on('shopping', () => equipment(calls)); on('yes', () => answer(true)); on('no', () => answer(false)); on('next', () => wipe('The town', () => goTown())); on('toPerks', () => equipment(() => { play('click'); sheet('pay'); })); on('again', () => { const i = queue.indexOf(job.id); if (i >= 0) queue.splice(i, 1); queue.unshift(job.id); wipe('The town', () => goTown()); });
 on('done', () => { if (live && phase === 'shop' && !$('done').disabled) { spent.shop = sim.time; pay(); } });

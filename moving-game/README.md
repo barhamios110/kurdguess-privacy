@@ -15,6 +15,8 @@ A funny moving company for two people. You drive around an open town, the phone 
 
 Phone: `T` answers, `Y` says no, `Tab` shows the customers. `Esc` is pause, `M` turns the sound off, and in the workshop `G` ends the job early. When you play alone, the computer moves the other man.
 
+The voices are recordings (`public/say-*.mp3`); `public/spoken.js` says where each line sits. If you change a line in `LINES` (`main.js`) without a new recording, the character babbles that line instead, and `npm test` tells you which ones are missing.
+
 ## Play with a friend
 
 "Play with friends", then "Make a game", shows a 5-character code. The friend types it under "Join". The first player's computer runs the game.

@@ -1,13 +1,26 @@
-// Every sound is made in code.
+// Every sound is made in code, except the voices: they are recordings (say-….mp3), cut into lines by spoken.js.
+import { SPOKEN } from './spoken.js';
 let ac, out, noise, loud = .7; const last = {};
 export function wake() {
   if (ac) return void ac.resume();
   try { ac = new AudioContext(); } catch { return; }
   out = ac.createGain(); out.gain.value = loud * .72; out.connect(ac.destination);
   noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (const who in SPOKEN) fetch(`say-${who}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).then(b => { tapes[who] = b; }).catch(e => console.warn('No voice for', who, e));
 }
 /** From 0 to 1. */
 export const volume = v => { loud = v; if (out) out.gain.value = v * .72; };
+const tapes = {}, mouths = {};
+/** Says a line in a real voice: aha, jaha, woman or man. Gives its length in seconds, or 0 when there is no recording (yet). */
+export function voice(who, text) {
+  const cut = SPOKEN[who]?.[text], tape = tapes[who]; if (!ac || !loud || !cut || !tape) return 0;
+  const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, rate = .97 + Math.random() * .07, len = cut[1] / rate;
+  const old = mouths[who]; if (old) { old.g.gain.setTargetAtTime(0, t, .02); old.s.stop(t + .1); }
+  s.buffer = tape; s.playbackRate.value = rate; g.gain.value = 1.5; s.connect(g).connect(out); s.start(t, cut[0], cut[1]); const me = mouths[who] = { s, g }; s.onended = () => { if (mouths[who] === me) mouths[who] = null; };
+  if (band && playing) { band.gain.setTargetAtTime(tuneVol * .22, t, .08); band.gain.setTargetAtTime(tuneVol * .5, t + len, .35); } return len;
+}
+/** Nobody speaks any more. */
+export function quiet() { for (const k in mouths) { mouths[k]?.s.stop(); mouths[k] = null; } }
 const env = (vol, len, t) => { const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); g.connect(out); return g; };
 const tone = (a, b, len, vol, type = 'sine', wait = 0) => { const t = ac.currentTime + wait, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); o.connect(env(vol, len, t)); o.start(t); o.stop(t + len); };
 const hiss = (a, b, len, vol, q = 1) => { const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len); s.connect(f).connect(env(vol, len, t)); s.start(t, Math.random() * .5, len); };
