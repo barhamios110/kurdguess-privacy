@@ -1,7 +1,7 @@
 // Rules of the game: question -> answers -> wrong platforms break -> scores -> next question.
 import { createWorld, face } from './world.js';
 import { parseAnswer } from './answer.js';
-import { setSound, play } from './sound.js';
+import { setSound, play, sayAnswerIs, voiceLength } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const ku = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -43,8 +43,10 @@ function ask() {
 }
 function hold() {           // TikTok shows the picture late, so answers still count while the platforms shake
   phase = 'hold'; world.shake(1); play('shake');
-  for (let t = .5; t < set.grace; t += .5) after(t, () => play('shake'));
-  after(set.grace, smash);
+  const len = Math.max(set.grace, voiceLength() + .1);   // the platforms break right after "the right answer is...!"
+  after(len - voiceLength() - .1, sayAnswerIs);
+  for (let t = .5; t < len; t += .5) after(t, () => play('shake'));
+  after(len, smash);
 }
 function smash() {
   phase = 'smash'; world.shake(0); chips.forEach((c, i) => { if (i !== now.right - 1) c.style.opacity = 0; });

@@ -30,4 +30,4 @@ Edit `public/questions.json`. `answer` is the number of the right option (1-4). 
 - Comments are read with [tiktok-live-connector](https://github.com/zerodytrash/TikTok-Live-Connector), an unofficial library. It needs no password. TikTok changes can break it; `npm update` usually brings the fix. It uses the Euler Stream service, which limits free use. If you hit the limit, get a key from them and set `EULER_API_KEY`.
 - Up to 160 characters are drawn at once. Answers from everyone else still count.
 - Scores are kept until you close or reload the page.
-- Included: three.js (MIT) and the Vazirmatn font (SIL OFL). All sounds are made by the game itself.
+- Included: three.js (MIT) and the Vazirmatn font (SIL OFL). Sounds are made by the game itself, except the voice line `public/answer-is.mp3` (ElevenLabs). To use your own voice, replace that file.
