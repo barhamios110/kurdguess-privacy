@@ -1,6 +1,6 @@
 # Wara Wara (وەرە وەرە)
 
-A funny moving company for two people. The phone rings, you carry everything out of the house, drive it home in a pickup with a loose load, repair it in the workshop and get paid. Five customers, four things to buy.
+A funny moving company for two people. The phone rings, you carry everything out of the house, drive it home in a pickup with a loose load, repair it in the workshop and get paid. Thirty customers in six places: town, green village, night bazaar, golden farm, old castle and snow tower.
 
 ## Play
 
@@ -24,7 +24,7 @@ A funny moving company for two people. The phone rings, you carry everything out
 ## Files
 
 - `public/jobs.js` the customers, their things, prices and equipment (start here to change something)
-- `public/level.js` the house and the workshop: walls, stairs, pickup
+- `public/level.js` the six buildings and the workshop: walls, stairs, pickup
 - `public/sim.js` the physics and rules of carrying and repairing
 - `public/drive.js` the road, the pickup and the loose load
 - `public/helper.js` the computer partner
