@@ -36,6 +36,7 @@ const kinds = {
   crack: () => { hiss(900, 200, .22, .9); tone(170, 60, .14, .4, 'square'); },
   fall: () => tone(900, 240, .55, .1, 'triangle'),
   splash: () => hiss(1500, 380, .45, .5),
+  boom: () => { hiss(500, 120, .5, .5); tone(110, 45, .35, .4); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .4, .28, 'triangle', i * .11)),
   start: () => [392, 587].forEach((f, i) => tone(f, f, .25, .25, 'triangle', i * .12)),
 };

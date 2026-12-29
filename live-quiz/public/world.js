@@ -87,12 +87,23 @@ export function createWorld(view, stage) {
   resize(); new ResizeObserver(resize).observe(stage);
 
   // Where a point of the screen (0-1 from the top left) lands on a plane of the scene
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, home0 = camera.position.clone();
+  const cam = { goal: new THREE.Vector3(), off: new THREE.Vector3(), jolt: 0 };
+  /** Moves the camera part of the way towards a point; no point means back to the start. */
+  const focus = (to, amount = 0) => { if (still) return; if (to) cam.goal.copy(to).sub(home0).multiplyScalar(amount); else cam.goal.set(0, 0, 0); };
+  function moveCamera(dt) {
+    if (still) return;
+    cam.off.lerp(cam.goal, 1 - Math.exp(-dt * 2.2)); cam.jolt *= Math.exp(-dt * 5);
+    camera.position.copy(home0).add(cam.off);
+    camera.position.x += sin(clock * .35) * .12 + sin(clock * 61) * cam.jolt; camera.position.y += sin(clock * .5) * .07 + sin(clock * 47) * cam.jolt;
+    camera.updateMatrixWorld();
+  }
   const ray = new THREE.Raycaster(), P = (x, y, axis, at) => {
     ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), camera);
     return ray.ray.intersectPlane(new THREE.Plane(axis, -at), new THREE.Vector3());
   };
   const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
-  const screen = v => { const p = v.clone().project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
+  const chipV = new THREE.Vector3(), screen = v => { const p = v.clone().project(camera); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
 
   /* sky, lights */
   const skyC = canvas(16, 512), skyT = texture(skyC); scene.background = skyT;
@@ -140,6 +151,23 @@ export function createWorld(view, stage) {
     m.position.set(0, 0, -62); scene.add(m);
   }
 
+  /* birds and jumping fish */
+  const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.16, 0, 0, .16, .75, 0, -.05], 3));
+  const white = new THREE.MeshBasicMaterial({ color: '#fff', side: 2 });
+  const sky = P(.5, .335, Z, -9), birds = Array.from({ length: 6 }, (_, i) => {
+    const g = new THREE.Group(), l = new THREE.Mesh(wing, white), r = new THREE.Mesh(wing, white); g.add(l, r); g.scale.setScalar(.75); scene.add(g);
+    return { g, l, r, x: -14 - Math.abs(i - 2) * 1.1, y: (i - 2) * .22, k: i * .7 };
+  });
+  const fish = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6).scale(1.9, .8, .5), new THREE.MeshLambertMaterial({ color: '#ffb13b' })); fish.visible = false; scene.add(fish);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.2, .3, 4).rotateZ(-PI / 2).translate(-.5, 0, 0), fish.material); fish.add(tail);
+  const leap = { t: -4, x: 0, z: 0, d: 1 };
+  function nature(dt) {
+    for (const b of birds) { b.x += dt * 1.7; if (b.x > 24) b.x -= 48; b.g.position.set(b.x, sky.y + b.y + sin(clock * .8 + b.k) * .15, -9); const f = sin(clock * 9 + b.k) * .6 + .15; b.r.rotation.z = f; b.l.rotation.z = PI - f; }
+    leap.t += dt;
+    if (leap.t > 0 && !fish.visible) { leap.x = rnd(-2.6, 2.6); leap.z = rnd(-9, -6); leap.d = random() < .5 ? -1 : 1; fish.visible = true; splash(leap.x, leap.z, false, true); }
+    if (fish.visible) { const t = leap.t / 1.1; fish.position.set(leap.x + leap.d * t * 2.2, sin(t * PI) * 2.1, leap.z); fish.rotation.z = leap.d * (.95 - t * 1.9); fish.scale.x = leap.d; if (t >= 1) { fish.visible = false; splash(fish.position.x, leap.z, false, true); leap.t = -rnd(3, 8); } }
+  }
+
   function mood(i) {
     const m = MOODS[i % MOODS.length], g = skyC.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 512);
     [0, .22, .37].forEach((s, k) => grad.addColorStop(s, m.sky[k])); g.fillStyle = grad; g.fillRect(0, 0, 16, 512); skyT.needsUpdate = true;
@@ -170,7 +198,7 @@ export function createWorld(view, stage) {
     }
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(.75, 1.05, 9, 9), stone);
     pillar.position.y = -H - 4.5; g.add(pillar);
-    return { g, c, map, tiles, pillar, y: g.position.y, rise: 1, up: true, broken: false };
+    return { mat, glow: 0, g, c, map, tiles, pillar, y: g.position.y, rise: 1, up: true, broken: false };
   });
 
   /* raft */
@@ -237,12 +265,12 @@ export function createWorld(view, stage) {
     if (actors.has(p.id)) return;
     if (actors.size >= MAX) { const old = spotOf(0).sort((a, b) => a.seen - b.seen)[0]; if (!old) return; remove(old); }
     const side = random() < .5 ? -1 : 1;
-    const a = { id: p.id, spot: 0, seen: clock, mode: 'stand', pos: new THREE.Vector3(side * 5, .4, raftAt.z), to: new THREE.Vector3(), from: new THREE.Vector3(), v: new THREE.Vector3(), roll: 0, tilt: 0, spin: 0, t: 0, s: .8, ts: .8, phase: random() * 6, tagUntil: 0,
+    const a = { id: p.id, spot: 0, seen: clock, mode: 'stand', pos: new THREE.Vector3(side * 5, .4, raftAt.z), to: new THREE.Vector3(), from: new THREE.Vector3(), v: new THREE.Vector3(), roll: 0, tilt: 0, land: 0, act: 0, actAt: clock + rnd(1, 7), spin: 0, t: 0, s: .8, ts: .8, phase: random() * 6, tagUntil: 0,
       legs: new THREE.Color().setHSL(rnd(.05, .12), .3, rnd(.2, .5)), top: new THREE.Color().setHSL(random(), .55, .45), sash: new THREE.Color(KILIM[floor(random() * 4)]) };
     photo(a, p.avatar); a.tag = nameTag(p.name); scene.add(a.tag); actors.set(a.id, a);
     layout(0); jump(a, .7);
   }
-  function jump(a, len = .75) { a.from.copy(a.pos); a.mode = 'jump'; a.t = 0; a.len = len; a.seen = clock; }
+  function jump(a, len = .75) { a.flip = random() < .45 ? (a.to.x < a.pos.x ? 1 : -1) : 0; a.from.copy(a.pos); a.mode = 'jump'; a.t = 0; a.len = len; a.seen = clock; }
   /** Finds the largest size at which everybody fits, then gives each a place. */
   function layout(s) {
     const list = spotOf(s), w = s ? W - .3 : RW - .4, d = s ? D - .35 : RD - .3, base = s ? platforms[s - 1].g.position : raftAt;
@@ -271,15 +299,16 @@ export function createWorld(view, stage) {
       bits.setColorAt(nextBit, tmpC.set(typeof color === 'string' ? color : color[floor(random() * color.length)])); nextBit = (nextBit + 1) % BITS; }
     bits.instanceColor.needsUpdate = true;
   }
-  function splash(x, z, big) {
+  function splash(x, z, big, quiet) {
     const r = rings[nextRing++ % rings.length]; r.position.set(x, .05, z); r.userData.t = 0; r.userData.s = big ? 1.5 : .8; r.visible = true;
-    burst(x, .1, z, big ? 14 : 5, ['#ffffff', '#d8fbff', '#a9ecf2'], 1.6, big ? 5.5 : 3.5, 11, 1.4); play('splash');
+    burst(x, .1, z, big ? 14 : 5, ['#ffffff', '#d8fbff', '#a9ecf2'], 1.6, big ? 5.5 : 3.5, 11, 1.4); if (big) burst(x, .1, z, 9, '#ffffff', .35, 8.5, 12, 1.5); if (!quiet) play('splash');
   }
 
   let clock = 0, shaking = 0; const drops = [], events = [];
   function round(options, m) {
-    mood(m);
+    mood(m); focus();
     platforms.forEach((p, i) => {
+      p.glow = 0; events.push({ at: clock + .3 + i * .12, run: () => { splash(p.g.position.x - .8, p.g.position.z + 1.2, true, true); splash(p.g.position.x + .8, p.g.position.z + 1.2, true, true); } });
       paintPlatform(p.c.getContext('2d'), i, options[i]); p.map.needsUpdate = true;
       for (const t of p.tiles) { const u = t.userData; u.state = 0; t.visible = true; t.position.set(u.x, u.y, u.z); t.rotation.set(0, 0, 0); t.scale.setScalar(1); }
       p.broken = false; p.sink = 0; p.pillar.visible = true; p.pillar.position.y = -H - 4.5; p.g.visible = true; p.rise = -i * .12; p.up = true; p.g.position.y = -9;
@@ -294,23 +323,29 @@ export function createWorld(view, stage) {
       const p = platforms[i], people = spotOf(i + 1), len = min(4.2, 1.5 + people.length * .11);
       const corner = random() < .5 ? -1 : 1;
       const order = [...p.tiles].sort((a, b) => (a.userData.x - b.userData.x) * corner + rnd(-1.1, 1.1));
-      events.push({ at: start, run() { p.broken = true; play('crack'); for (const t of p.tiles) t.scale.set(.93, .97, .93); } });
+      events.push({ at: start, run() { p.broken = true; play('crack'); cam.jolt = .16; focus(new THREE.Vector3(p.g.position.x * .3, p.y, p.g.position.z), .04); burst(p.g.position.x, p.y - .5, p.g.position.z + 1, 26, ['#e8d3ae', '#b39b7d', '#fff3da'], 2.4, 3, 8, 1.1); for (const t of p.tiles) t.scale.set(.93, .97, .93); } });
       order.forEach((t, n) => { t.userData.drop = start + .3 + n / order.length * len; t.userData.state = 1; });
       const near = new Map();
       for (const a of people) { let best, bd = 1e9; for (const t of p.tiles) { const d = (p.g.position.x + t.userData.x - a.to.x) ** 2 + (p.g.position.z + t.userData.z - a.to.z) ** 2; if (d < bd) { bd = d; best = t; } } near.set(best, [...(near.get(best) || []), a]); }
       for (const [t, list] of near) list.forEach((a, n) => drops.push({ at: t.userData.drop + n * .07, a, onFall }));
-      events.push({ at: start + .3 + len, run() { p.sink = 1; } });
+      events.push({ at: start + .3 + len, run() { p.sink = 1; cam.jolt = .09; } });
       start += len * .8 + .35;
     });
     return start - clock + 1.4;
   }
   function cheer(right) {
-    const p = platforms[right - 1].g.position;
-    for (const a of spotOf(right)) { a.mode = 'cheer'; a.tagUntil = clock + 5; }
+    const p = platforms[right - 1].g.position; platforms[right - 1].glow = 1; focus(new THREE.Vector3(p.x * 1.6, p.y + .4, p.z), .17);
+    for (let i = 0; i < 3; i++) events.push({ at: clock + .5 + i * .75, run: () => firework(rnd(-3, 3), p.y + rnd(2.2, 3.6), -4) });
+    for (const a of spotOf(right)) { a.mode = 'cheer'; a.t = 0; a.tagUntil = clock + 5; }
     for (let i = 0; i < 4; i++) events.push({ at: clock + i * .35, run: () => burst(p.x + rnd(-1.5, 1.5), p.y + 1, p.z + .5, 45, [...KILIM, '#ffc52e', '#fff'], 2.4, 6.5, 5, 3.2, 1.2) });
     play('win');
   }
-  function home() {
+  function firework(x, y, z) {
+    const c = [KILIM[floor(random() * 4)], '#ffc52e', '#ffffff'];
+    for (let i = 0; i < 46; i++) { const b = bit[nextBit], a = random() * 6.28, u = rnd(-1, 1), r = Math.sqrt(1 - u * u) * 5; b.p.set(x, y, z); b.v.set(cos(a) * r, u * 5, sin(a) * r * .4); b.g = 2.2; b.life = rnd(.9, 1.5); b.drag = 2; bits.setColorAt(nextBit, tmpC.set(c[i % 3])); nextBit = (nextBit + 1) % BITS; }
+    bits.instanceColor.needsUpdate = true; play('boom');
+  }
+  function home() { focus();
     const back = [...actors.values()].filter(a => a.spot); for (const a of back) { a.spot = 0; a.roll = a.tilt = 0; }
     layout(0); back.forEach(a => jump(a, rnd(.7, 1.15)));
   }
@@ -318,12 +353,14 @@ export function createWorld(view, stage) {
   /* frame */
   const M = new THREE.Matrix4(), B = new THREE.Matrix4(), L = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), headQ = new THREE.Quaternion();
   const ease = x => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+  const ease2 = x => x * x * (3 - 2 * x);
   function stepActor(a, dt) {
-    a.s += (a.ts - a.s) * min(1, dt * 8); let lift = 0, arms = .25;
+    a.s += (a.ts - a.s) * min(1, dt * 8); let lift = 0, arms = .25, armR; a.squash = 1; a.slide = 0; if (a.land > 0) { a.land = max(0, a.land - dt * 3.4); a.squash = 1 - sin(a.land * PI * 2) * .24 * a.land; }
     if (a.mode === 'jump') {
       a.t = min(1, a.t + dt / a.len); a.pos.lerpVectors(a.from, a.to, a.t);
       a.pos.y += 4 * a.t * (1 - a.t) * (1 + Math.abs(a.to.y - a.from.y) * .3); arms = 2.6 * sin(a.t * PI) + .25;
-      if (a.t === 1) a.mode = 'stand';
+      a.roll = a.flip * ease2(a.t) * PI * 2; a.squash = 1 + sin(a.t * PI) * .14;
+      if (a.t === 1) { a.mode = 'stand'; a.roll = 0; a.land = 1; burst(a.pos.x, a.pos.y + .08, a.pos.z + .1, 4, '#fff3da', 1.5, 1.1, 5, .45); }
     } else if (a.mode === 'fall') {
       a.v.y -= G * dt; a.pos.addScaledVector(a.v, dt); a.roll += a.spin * dt; arms = 2.4 + sin(clock * 28 + a.phase) * .6;
       if (a.pos.y < -.3 && a.v.y < 0) { splash(a.pos.x, a.pos.z, true); a.mode = 'swim'; a.t = 0; a.roll = 0; a.pos.y = -2; }
@@ -331,13 +368,24 @@ export function createWorld(view, stage) {
       a.t += dt; a.pos.y += ((-.42 * a.s + sin(clock * 3 + a.phase) * .05) - a.pos.y) * min(1, max(0, a.t - .35) * dt * 9); arms = 2.3 + sin(clock * 9 + a.phase) * .4; a.roll = sin(clock * 2 + a.phase) * .12;
     } else {
       a.pos.lerp(a.to, min(1, dt * 7));
-      if (a.mode === 'cheer') { lift = Math.abs(sin(clock * 7 + a.phase)) * .32 * a.s; arms = 2.7; } else { lift = Math.abs(sin(clock * 3 + a.phase)) * .025; arms = .25 + sin(clock * 3 + a.phase) * .06; }
-      if (shaking && a.spot) { a.roll = sin(clock * 34 + a.phase) * .05; arms = 1.6 + sin(clock * 24 + a.phase) * .3; } else if (a.mode === 'stand') a.roll *= .8;
+      if (a.mode === 'cheer') {
+        a.t += dt;
+        if (a.t < 1.3) { lift = Math.abs(sin(clock * 7 + a.phase)) * .42 * a.s; arms = 2.7; a.roll *= .8; }
+        else { // halparkê: hands joined, everyone on the same beat
+          const b = a.t * PI * 2; lift = Math.abs(sin(b)) * .15 * a.s; a.slide = sin(b / 2) * .2 * a.s; a.roll = -sin(b / 2) * .13; arms = 1.42 + sin(b) * .22; a.squash = 1 - Math.abs(cos(b)) * .07;
+        }
+      } else if (a.spot && platforms[a.spot - 1].broken) { lift = Math.abs(sin(clock * 13 + a.phase)) * .13; arms = 2.2 + sin(clock * 27 + a.phase) * .7; a.roll = sin(clock * 21 + a.phase) * .16; }
+      else if (clock > a.actAt) {   // now and then somebody waves or hops
+        if (!a.act) a.act = random() < .6 ? 1 : 2; const t = clock - a.actAt;
+        if (a.act === 1) armR = 2.6 + sin(t * 15) * .4; else lift = Math.abs(sin(t * 6)) * .24 * a.s;
+        if (t > 1.05) { a.act = 0; a.actAt = clock + rnd(3, 11); }
+      } else { lift = Math.abs(sin(clock * 3 + a.phase)) * .025; arms = .25 + sin(clock * 3 + a.phase) * .06; }
+      if (shaking && a.spot) { a.roll = sin(clock * 34 + a.phase) * .05; arms = 1.6 + sin(clock * 24 + a.phase) * .3; } else if (a.mode === 'stand' && !(a.spot && platforms[a.spot - 1].broken)) a.roll *= .8;
     }
-    return [lift, arms];
+    return [lift, arms, armR ?? arms];
   }
   function draw(dt) {
-    clock += dt; water.material.uniforms.t.value = clock;
+    clock += dt; moveCamera(dt); nature(dt); water.material.uniforms.t.value = clock;
     for (let i = events.length; i--;) if (events[i].at <= clock) events.splice(i, 1)[0].run();
     for (let i = drops.length; i--;) if (drops[i].at <= clock) { const { a, onFall } = drops.splice(i, 1)[0]; if (actors.get(a.id) !== a) continue; a.mode = 'fall'; a.v.set(rnd(-.7, .7), 3.6, rnd(.1, .9)); a.spin = rnd(3, 7) * (random() < .5 ? -1 : 1); a.tagUntil = clock + .75; play('fall'); onFall?.(a.id); }
 
@@ -345,6 +393,7 @@ export function createWorld(view, stage) {
       if (p.up && p.rise < 1) { p.rise = min(1, p.rise + dt / .9); p.g.position.y = p.y - 9 * (1 - (p.rise > 0 ? ease(p.rise) : 0)); }
       else if (!p.up && p.rise < 1) { p.rise = min(1, p.rise + dt / .7); p.g.position.y = p.y - 9 * p.rise ** 2; if (p.rise === 1) p.g.visible = false; }
       const x = shaking && !p.broken ? sin(clock * 55 + i * 2) * .035 : 0;
+      p.mat.emissive.set('#ffb51e').multiplyScalar(p.glow ? .2 + .16 * sin(clock * 7) : 0);
       if (p.sink) p.pillar.position.y -= dt * 7;
       for (const t of p.tiles) { const u = t.userData; if (!u.state) { t.position.x = u.x + x; continue; }
         if (u.state === 1) { const left = u.drop - clock; t.position.x = u.x + x; if (left < .3) t.position.x = u.x + sin(clock * 70) * .03; if (left <= 0) { u.state = 2; u.v.set(rnd(-.8, .8), rnd(0, 1.4), rnd(-.2, .8)); u.w.set(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4)); play('crack'); burst(p.g.position.x + u.x, p.g.position.y - .4, p.g.position.z + u.z, 3, [KILIM[i], DARK[i], '#ffc52e'], 1.5, 2, 9, 1); } }
@@ -355,18 +404,18 @@ export function createWorld(view, stage) {
     let n = 0; const per = [0, 0, 0, 0, 0]; for (const a of actors.values()) per[a.spot]++;
     crown.visible = false;
     for (const a of actors.values()) {
-      const [lift, arms] = stepActor(a, dt), s = a.s, y = a.pos.y + lift;
-      q.setFromEuler(e.set(0, 0, a.roll)); M.compose(v.set(a.pos.x, y + .5 * s, a.pos.z), q, sc.setScalar(s)); B.multiplyMatrices(M, L.makeTranslation(0, -.5, 0));
+      const [lift, arms, wave] = stepActor(a, dt), s = a.s, sq = a.squash, y = a.pos.y + lift, x = a.pos.x + a.slide;
+      q.setFromEuler(e.set(0, 0, a.roll)); M.compose(v.set(x, y + .5 * s * sq, a.pos.z), q, sc.set(s * (2 - sq), s * sq, s * (2 - sq))); B.multiplyMatrices(M, L.makeTranslation(0, -.5, 0));
       for (const k of ['legs', 'body', 'sash']) parts[k].setMatrixAt(n, B);
       parts.legs.setColorAt(n, a.legs); parts.body.setColorAt(n, a.top); parts.sash.setColorAt(n, a.sash);
-      for (const [k, d] of [['armL', -1], ['armR', 1]]) { L.makeRotationZ(d * arms).setPosition(d * .19, .62, .02); parts[k].setMatrixAt(n, M.multiplyMatrices(B, L)); parts[k].setColorAt(n, a.top); }
+      for (const [k, d] of [['armL', -1], ['armR', 1]]) { L.makeRotationZ(d * (d > 0 ? wave : arms)).setPosition(d * .19, .62, .02); parts[k].setMatrixAt(n, M.multiplyMatrices(B, L)); parts[k].setColorAt(n, a.top); }
       v.set(0, .94, .06).applyMatrix4(B); headQ.copy(camera.quaternion).multiply(q);
       a.head.position.copy(v); a.head.quaternion.copy(headQ); a.head.scale.setScalar(s); a.head.visible = true;
       a.head.position.z += .012; parts.ring.setMatrixAt(n, M.compose(v, headQ, sc.setScalar(s)));
       const ground = a.mode === 'stand' || a.mode === 'cheer'; parts.shade.setMatrixAt(n, M.compose(v.set(a.pos.x, a.to.y + .015, a.pos.z), q.identity(), sc.setScalar(ground ? s : 0)));
       a.tag.visible = clock < a.tagUntil && (per[a.spot] <= 10 || a.mode === 'fall') || (a.spot > 0 && per[a.spot] <= 3 && a.mode !== 'swim');
       if (a.tag.visible) a.tag.position.set(a.pos.x, y + 1.42 * s + (per[a.spot] > 2 && a.phase > 3 ? .3 : 0), a.pos.z + .1);
-      if (a.id === kingId) { crown.visible = true; crown.position.set(a.pos.x - sin(a.roll) * .75 * s, y + 1.27 * s, a.pos.z + .1); crown.scale.setScalar(s * 1.1); crown.rotation.z = a.roll; }
+      if (a.id === kingId) { crown.visible = true; crown.position.set(x - sin(a.roll) * .75 * s, y + 1.27 * s * sq, a.pos.z + .1); crown.scale.setScalar(s * 1.1); crown.rotation.z = a.roll; }
       n++;
     }
     for (const m of Object.values(parts)) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -378,6 +427,7 @@ export function createWorld(view, stage) {
   mood(0); platforms.forEach(p => { p.g.visible = false; });
   return { draw, round, hide, smash, cheer, home, add, move, has: id => actors.has(id), shake: x => { shaking = x; }, king: id => { kingId = id; },
     clear: keep => { for (const a of [...actors.values()]) if (!keep(a.id)) remove(a); layout(0); },
-    chipAt: i => { const p = platforms[i]; return screen(new THREE.Vector3(p.g.position.x - W / 2 + .3, p.y - H, D / 2 + p.g.position.z)); },
+    lean: () => focus(new THREE.Vector3(0, 2.5, 0), .06),
+    chipAt: i => { const p = platforms[i]; return screen(chipV.set(p.g.position.x - W / 2 + .3, p.y - H, D / 2 + p.g.position.z)); },
     inside: () => Object.fromEntries([...actors.values()].map(a => [a.id, [a.spot, a.mode]])) };
 }

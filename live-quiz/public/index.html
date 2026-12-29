@@ -29,8 +29,8 @@ canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block}
 #note{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:.3s cubic-bezier(.3,1.6,.5,1);background:#fff;color:#2b1500;border-radius:4cqw;padding:2cqw 5cqw 2.4cqw;font-weight:900;font-size:5.4cqw;line-height:1.35;text-align:center;direction:rtl;width:max-content;max-width:88cqw}
 #note small{display:block;font-size:4cqw;font-weight:700;color:#6e1023}
 #note.on{opacity:1;transform:translate(-50%,-50%)}
-#toast{position:absolute;right:4cqw;top:68%;display:flex;align-items:center;gap:2cqw;direction:rtl;background:#fff;color:#2b1500;border-radius:9cqw;padding:1cqw 1cqw 1cqw 4cqw;font-size:3.6cqw;line-height:1.3;transform:translateX(150%);transition:transform .35s;max-width:70cqw}
-#toast.on{transform:none}
+#toast{position:absolute;right:4cqw;top:68%;display:flex;align-items:center;gap:2cqw;direction:rtl;background:#fff;color:#2b1500;border-radius:9cqw;padding:1cqw 1cqw 1cqw 4cqw;font-size:3.6cqw;line-height:1.3;transform:translateX(150%);opacity:0;transition:transform .35s,opacity .35s;max-width:70cqw}
+#toast.on{transform:none;opacity:1}
 #toast b{display:block;max-width:44cqw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #toast img,#board img{width:9cqw;height:9cqw;border-radius:50%;object-fit:cover;flex:none}
 #board{position:absolute;inset:31% 7cqw auto;background:#6e1023;border:.7cqw solid #ffc52e;border-radius:4.5cqw;padding:3cqw 4cqw;direction:rtl;opacity:0;transform:translateY(4cqw);transition:.35s;pointer-events:none}

@@ -22,9 +22,24 @@ const picks = new Map();    // id -> 1..4 for this question
 const timers = [];
 const after = (s, run) => timers.push({ s, run });
 
-for (let i = 0; i < 4; i++) { const c = document.createElement('div'); c.className = 'count'; const [x, y] = world.chipAt(i); c.style.left = x * 100 + '%'; c.style.top = y * 100 + '%'; c.style.opacity = 0; $('counts').append(c); }
+for (let i = 0; i < 4; i++) { const c = document.createElement('div'); c.className = 'count'; c.style.opacity = 0; $('counts').append(c); }
 const chips = [...$('counts').children];
-function counts() { const n = [0, 0, 0, 0]; for (const v of picks.values()) n[v - 1]++; chips.forEach((c, i) => { c.textContent = ku(n[i]); }); }
+function counts() { const n = [0, 0, 0, 0]; for (const v of picks.values()) n[v - 1]++; chips.forEach((c, i) => { const t = ku(n[i]); if (c.textContent === t) return; c.textContent = t; if (n[i]) pop(c, 1.45, 260); }); }
+const placeChips = () => chips.forEach((c, i) => { if (c.style.opacity === '0') return; const [x, y] = world.chipAt(i); c.style.left = x * 100 + '%'; c.style.top = y * 100 + '%'; });
+
+/* motion of the flat parts */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const anim = (el, frames, o) => { if (!calm) el.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.3,1.5,.5,1)', ...o }); };
+const pop = (el, size, ms) => anim(el, [{ scale: 1 }, { scale: size }, { scale: 1 }], { duration: ms, easing: 'ease-out' });
+function showQuestion(text) {
+  anim($('panel'), [{ transform: 'perspective(900px) rotateX(-80deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 650 });
+  anim($('hint'), [{ translate: '0 100%' }, { translate: '0 0' }], { duration: 450, delay: 350 });
+  $('q').replaceChildren(...text.split(' ').flatMap((w, i) => {
+    const s = document.createElement('span'); s.textContent = w; s.style.display = 'inline-block';
+    anim(s, [{ transform: 'translateY(.7em) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: 380 + i * 95 });
+    return i ? [' ', s] : [s];
+  }));
+}
 
 function note(big, small, secs) {
   $('note').textContent = big; if (small) { const s = document.createElement('small'); s.textContent = small; $('note').append(s); }
@@ -37,14 +52,15 @@ function ask() {
   const from = deck.pop(), order = shuffle([0, 1, 2, 3]);
   now = { from, q: from.q, options: order.map(i => from.options[i]), right: order.indexOf(from.answer - 1) + 1 };
   picks.clear(); counts(); phase = 'ask'; left = set.seconds; shown = -1; beat = 0; rounds++;
-  $('topic').textContent = from.topic; $('q').textContent = now.q; $('q').className = now.q.length > 34 ? 'long' : '';
+  $('topic').textContent = from.topic; showQuestion(now.q); $('q').className = now.q.length > 34 ? 'long' : '';
   world.round(now.options, rounds - 1); chips.forEach(c => { c.style.opacity = 1; }); play('start');
   if (bots) planBots();
 }
 function hold() {           // TikTok shows the picture late, so answers still count while the platforms shake
-  phase = 'hold'; world.shake(1); play('shake');
+  phase = 'hold'; world.shake(1); world.lean(); play('shake');
   const len = Math.max(set.grace, voiceLength() + .1);   // the platforms break right after "the right answer is...!"
   after(len - voiceLength() - .1, sayAnswerIs);
+  note('وەڵامی ڕاست بریتییە لە...', '', len - .3); anim($('note'), [{ rotate: '-1.5deg' }, { rotate: '1.5deg' }, { rotate: '-1.5deg' }], { duration: 260, iterations: Math.ceil(len / .26), easing: 'linear' });
   for (let t = .5; t < len; t += .5) after(t, () => play('shake'));
   after(len, smash);
 }
@@ -55,7 +71,7 @@ function smash() {
 function result() {
   phase = 'result'; let win = 0, lose = 0;
   for (const [id, n] of picks) { const p = people.get(id); if (!p) continue; if (n === now.right) { win++; p.wins++; p.streak++; p.points += 10 + Math.min(p.streak - 1, 5) * 2; } else { lose++; p.streak = 0; } }
-  world.cheer(now.right);
+  world.cheer(now.right); for (let t = 1.3, i = 0; t < 4.3; t += .25, i++) after(t, () => play(i % 4 === 0 || i % 4 === 3 ? 'dum' : 'tek'));
   note(`وەڵامی ڕاست: ${now.options[now.right - 1]}`, `${ku(win)} کەس مانەوە، ${ku(lose)} کەس کەوتنە ئاو`, 4.2);
   const top = ranking(); if (top[0]) world.king(top[0].id);
   after(4.4, () => {
@@ -67,7 +83,7 @@ const ranking = () => [...people.values()].filter(p => p.points && (bots || !p.b
 const picture = p => { const i = new Image(); i.alt = ''; const own = () => { i.onerror = null; i.src = face(p.id).toDataURL(); }; i.onerror = own; if (p.avatar) i.src = p.avatar; else own(); return i; };
 function board(top) {
   $('board').querySelector('ol').replaceChildren(...top.map((p, i) => { const li = document.createElement('li'), n = document.createElement('b'), s = document.createElement('span'), v = document.createElement('b'); n.textContent = ku(i + 1); s.textContent = p.name; s.dir = 'auto'; v.textContent = ku(p.points); v.style.width = 'auto'; li.append(n, picture(p), s, v); return li; }));
-  $('board').classList.add('on');
+  $('board').classList.add('on'); [...$('board').querySelectorAll('li')].forEach((li, i, all) => anim(li, [{ transform: 'translateX(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 250 + (all.length - 1 - i) * 220 }));
 }
 
 /* people */
@@ -121,12 +137,12 @@ function step(dt) {
   left = Math.max(0, left - dt); beat -= dt;
   if (beat <= 0) { const fast = left < 10; beat = fast ? .25 : .42; const n = step.n = ((step.n || 0) + 1) % 8; if ([0, 3, 4].includes(n)) play('dum'); else if (n !== 1) play('tek'); }
   const s = Math.ceil(left);
-  if (s !== shown) { shown = s; $('clock').textContent = ku(s); $('clock').classList.toggle('hot', s <= 5); $('clock').classList.toggle('off', !s); if (s <= 5 && s) play('tick'); }
+  if (s !== shown) { shown = s; $('clock').textContent = ku(s); $('clock').classList.toggle('hot', s <= 5); $('clock').classList.toggle('off', !s); if (s <= 5 && s) { play('tick'); pop($('clock'), 1.35, 420); } }
   $('bar').firstElementChild.style.transform = `scaleX(${left / set.seconds})`;
   if (!left) hold();
 }
 let last = performance.now();
-function frame(t) { const dt = Math.min(.1, Math.max(0, (t - last) / 1000)); last = t; step(dt); world.draw(dt); requestAnimationFrame(frame); }
+function frame(t) { const dt = Math.min(.1, Math.max(0, (t - last) / 1000)); last = t; step(dt); world.draw(dt); placeChips(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 /* controls */
