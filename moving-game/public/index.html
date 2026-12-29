@@ -88,6 +88,7 @@ h3{margin:16px 0 8px;font-size:18px}#paints{display:flex;gap:9px;flex-wrap:wrap}
 #level{background:#2c1408;color:#fff;border-radius:11px;padding:6px 12px 7px;font-weight:900;white-space:nowrap;font-size:14px}#level i{display:block;height:5px;border-radius:5px;background:#6a4a35;margin-top:2px;overflow:hidden}#xp{display:block;height:100%;background:#ffd23c}
 #codeChip{background:#2a6aa6;color:#fff;border-radius:11px;padding:6px 12px;font-weight:800;white-space:nowrap}#codeBig{letter-spacing:.1em}
 #nitro{width:168px;background:#2c1408;color:#fff;border-radius:13px;padding:6px 12px 9px;font-weight:800;display:grid;grid-template-columns:1fr auto;align-items:baseline}#nitro b{font-size:26px;line-height:1}#nitro small{font-size:13px}#nitro i{grid-column:1/-1;display:block;height:9px;border-radius:9px;background:#5b4030;overflow:hidden;margin-top:4px}#gas{display:block;height:100%;background:#ff8a1f}#nitro.on{background:#a8321e}
+.name{position:absolute;transform:translate(-50%,-100%);pointer-events:none;direction:rtl;font-weight:900;font-size:17px;line-height:1.25;color:#fff;background:#c8452fd9;border-radius:9px;padding:0 9px 3px;white-space:nowrap}#name1{background:#2a6aa6d9}
 .breath{position:absolute;width:58px;height:9px;margin-left:-29px;border-radius:9px;background:#2c1408;border:2px solid #2c1408;overflow:hidden}.breath i{display:block;height:100%;border-radius:9px;background:#6fc3ff}.breath.low i{background:#ff6a4a}
 #touch{display:none}.touch #touch{display:block}.touch #keys{display:none}#stick{position:absolute;left:18px;bottom:18px;width:136px;height:136px;border-radius:50%;background:#2c140855;border:3px solid #fff6e2b0;pointer-events:auto;touch-action:none}#stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:#fff6e2}#pads{position:absolute;right:14px;bottom:16px;display:grid;grid-template-columns:78px 78px;gap:10px;direction:rtl}#pads button{min-height:0;height:70px;padding:0 4px;font-size:15px;border-radius:22px;touch-action:none;user-select:none;-webkit-user-select:none;background:#2c1408c0;box-shadow:none;border:3px solid #fff6e2b0}#pads button:first-child{background:#c8452fe0}#pads .on{background:#e0a020}
 .touch #side{bottom:auto;top:62px}.touch #map{position:fixed;left:14px;top:106px;width:92px;height:92px}.touch #same{display:none}#choose .row{position:sticky;bottom:-16px;background:#fff6e2;padding:8px 0;margin-bottom:-12px;z-index:1}.touch #ringing{top:56px;transform:none;animation:none;left:50%;margin-left:-160px}.touch #done{top:auto;bottom:190px}html,body{overscroll-behavior:none}
@@ -101,6 +102,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}#hud{inset:env(safe
 <body>
 <main id="stage">
   <canvas id="view" aria-label="The game: two movers, a house, a road and a workshop"></canvas>
+  <div class="name" id="name0" lang="ckb" hidden></div><div class="name" id="name1" lang="ckb" hidden></div>
   <div class="breath" id="breath0" hidden><i></i></div><div class="breath" id="breath1" hidden><i></i></div>
   <div class="fix" id="fix0" hidden><b></b><i></i></div><div class="fix" id="fix1" hidden><b></b><i></i></div>
   <div id="says"></div>
@@ -139,8 +141,8 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}#hud{inset:env(safe
   </section>
   <section class="card" id="friends" hidden>
     <h2>Play with friends</h2>
-    <div class="menu"><button id="myLook" class="s">Your character</button><button id="make">Make a game<small>you get a code for your friend</small></button></div>
-    <label for="code">Or type your friend’s code</label>
+    <div class="menu"><button id="myLook" class="s">Your character</button><button id="make">Make a game<small>you are ئەحە, you get a code</small></button></div>
+    <label for="code">Or type your friend’s code, then you are جەحە</label>
     <div class="join"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC12"><button id="join" class="b">Join</button></div>
     <p id="friendNews" role="status"></p>
     <div class="menu"><button id="same" class="s">2 players on this keyboard</button><button id="friendsBack" class="s">Back</button></div>

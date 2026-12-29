@@ -7,6 +7,8 @@ export const BUILDS = [
 ];
 export const SHIRTS = ['#c8452f', '#2f72b0', '#3c8f43', '#e0a020', '#7b4aa0', '#e8e0d0', '#d8588f', '#2b2b33'];
 export const HEADS = [['Hair', {}], ['Moustache', { moustache: true }], ['Cap', { cap: 1, moustache: true }], ['Scarf', { woman: true }]];
+/** The one who makes the game, and the one who joins (or helps). */
+export const TWO = ['ئەحە', 'جەحە'];
 export const LOOKS = [[0, 0, 2], [0, 1, 0]];              // [body, shirt, head]
 const whole = (v, n, d) => Number.isInteger(v) && v >= 0 && v < n ? v : d;
 /** Anything that was stored or came from a friend becomes a look that exists. */

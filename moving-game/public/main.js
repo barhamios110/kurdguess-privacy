@@ -11,7 +11,7 @@ import { SHOP, TEA, HALF, lots, coins, spokes, ring as RINGROAD, inner } from '.
 import { createView } from './view.js';
 import { setPaint } from './art.js';
 import { wake, play, volume, engine, music, tune } from './sound.js';
-import { BUILDS, SHIRTS, HEADS, LOOKS, cleanLook, buildOf } from './people.js';
+import { BUILDS, SHIRTS, HEADS, LOOKS, TWO, cleanLook, buildOf } from './people.js';
 import { connect, newCode, cleanCode } from './net.js';
 
 const $ = id => document.getElementById(id), { max, min, floor, random, round, hypot, abs, atan2, sin, cos } = Math, el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -140,7 +140,7 @@ function choose(words, then) { whose = 0; chosen = then; $('chosen').textContent
 const toFriends = () => { namePick(); sheet('friends'); }, namePick = () => { $('myLook').textContent = `Your character: ${buildOf(game.looks[0]).name}`; };
 function mirror() {
   const l = game.looks[whose], pick = (i, v) => { l[i] = v; save(); play('click'); dressUp(); mirror(); }, press = (b, on) => { b.setAttribute('aria-pressed', on); if (on) b.classList.add('on'); return b; };
-  $('whose').replaceChildren(...['You', chosen.two ? 'Player 2' : 'Your helper'].map((t, i) => { const b = press(el('button', t, 's'), i === whose); b.onclick = () => { whose = i; play('click'); mirror(); }; return b; }));
+  $('whose').replaceChildren(...[`${TWO[0]} (${chosen.two ? 'player 1' : 'you'})`, `${TWO[1]} (${chosen.two ? 'player 2' : 'helper'})`].map((t, i) => { const b = press(el('button', t, 's'), i === whose); b.onclick = () => { whose = i; play('click'); mirror(); }; return b; }));
   $('bodies').replaceChildren(...BUILDS.map((B, i) => { const b = press(el('button', null, 'body'), l[0] === i), n = el('b', B.name), k = el('em', B.ku), t = el('table'); k.lang = 'ckb'; k.dir = 'rtl'; for (const [q, name] of ['Speed', 'Strength', 'Energy'].entries()) { const r = el('tr'), d = el('td'); const bar = el('i'), f = el('u'); f.style.width = B.bars[q] * 20 + '%'; bar.append(f); d.append(bar); r.append(el('td', name), d); t.append(r); } b.append(n, k, el('small', B.what), t); b.onclick = () => pick(0, i); return b; }));
   $('shirts').replaceChildren(...SHIRTS.map((c, i) => { const b = press(el('button'), l[1] === i); b.style.background = c; b.setAttribute('aria-label', `Shirt ${i + 1}`); b.onclick = () => pick(1, i); return b; })); $('heads').replaceChildren(...HEADS.map(([n], i) => { const b = press(el('button', n, 's'), l[2] === i); b.onclick = () => pick(2, i); return b; }));
 }
@@ -151,7 +151,7 @@ function goOn() { sheet(null); if (mode !== 'guest') { live = true; bank = 0; } 
 
 /* playing with a friend */
 const keysOut = { g: 0, j: 0, h: 0, a: 0, d: 0, o: 0 }, keysIn = { x: 0, z: 0, lift: 0, hold: 0, g: 0, j: 0, h: 0, a: 0, d: 0, o: 0 }, done = { g: 0, j: 0, h: 0, a: 0, d: 0, o: 0 }; let sendIn = 0, fresh = true;
-function friendCame(here, weak) { friend = here; if (here) fresh = true; else friendLook = LOOKS[1]; reshape(); if (town && phase === 'town') town.alone = lonely(); keysIn.x = keysIn.z = keysIn.lift = keysIn.hold = 0; if (phase !== 'home') tell(here ? 'Your friend is here!' : weak ? 'The connection is weak. Trying again…' : 'Your friend left. A helper takes over.', 5); if (here) play('fixed'); }
+function friendCame(here, weak) { friend = here; if (here) fresh = true; else friendLook = LOOKS[1]; reshape(); if (town && phase === 'town') town.alone = lonely(); keysIn.x = keysIn.z = keysIn.lift = keysIn.hold = 0; if (phase !== 'home') tell(here ? `${TWO[1]} is here!` : weak ? 'The connection is weak. Trying again…' : `${TWO[1]} left. A helper takes over.`, 5); if (here) play('fixed'); }
 function reshape() { if (!view) return; dressUp(); const s = town ?? sim; if (s) builds().forEach((b, i) => { s.players[i].build = b; }); }
 const inviteLink = () => `${location.origin}${location.pathname}?code=${code}`;
 async function host() {
@@ -316,7 +316,7 @@ function roomPicture(k, dt) {
   B.p.forEach((b, i) => { const bar = $('fix' + i), on = live && openSheet === null && phase === 'shop' && b[16] >= 0; bar.hidden = !on; if (!on) return; const [x, y] = view.screen(st.players[i].pos.x, st.players[i].pos.y + 1.75, st.players[i].pos.z), z = B.z; bar.style.left = x * 100 + '%'; bar.style.top = y * 100 + '%'; bar.children[0].style.cssText = `left:${(.5 - z) * 100}%;width:${z * 200}%`; bar.children[1].style.left = lerp(A.p[i][16] < 0 ? b[16] : A.p[i][16], b[16], k) * 100 + '%'; });
 }
 /** A little bar over the head of somebody who is losing breath. */
-function breaths(list, left) { left.forEach((v, i) => { const b = $('breath' + i), on = live && openSheet === null && v < .97 && list[i].seat !== 0; b.hidden = !on; if (!on) return; const h = view.head(i), [x, y] = view.screen(h.x, h.y + .42, h.z); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.firstElementChild.style.width = v * 100 + '%'; b.classList.toggle('low', v < .3); }); }
+function breaths(list, left) { list.slice(0, 2).forEach((p, i) => { const t = $('name' + i), on = live && openSheet === null && p.seat !== 0 && !bubbles[i].d.classList.contains('on'); t.hidden = !on; if (!on) return; const h = view.head(i), [x, y] = view.screen(h.x, h.y + .5, h.z); t.style.left = x * 100 + '%'; t.style.top = y * 100 + '%'; }); left.forEach((v, i) => { const b = $('breath' + i), on = live && openSheet === null && v < .97 && list[i].seat !== 0; b.hidden = !on; if (!on) return; const h = view.head(i), [x, y] = view.screen(h.x, h.y + .42, h.z); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.firstElementChild.style.width = v * 100 + '%'; b.classList.toggle('low', v < .3); }); }
 const footsteps = (list, dt) => list.forEach((p, i) => { if (live && p.ground && p.seat == null && hypot(p.vx, p.vz) > .8 && (steps[i] += dt * hypot(p.vx, p.vz)) > 1) { steps[i] = 0; play('step'); } });
 function townPicture(k, dt) {
   const a = before.T, b = now.T, m = i => lerp(a[i], b[i], k), things = {}; for (const i in now.o) { const q = now.o[i], p = before.o[i] ?? q; things[i] = [lerp(p[0], q[0], k), lerp(p[1], q[1], k), mixYaw(p[2], q[2], k), q[3], q[4]]; }
@@ -339,6 +339,6 @@ on('callsBack', goOn); on('shopping', () => equipment(calls)); on('yes', () => a
 on('done', () => { if (live && phase === 'shop' && !$('done').disabled) { spent.shop = sim.time; pay(); } });
 try {
   await Promise.all([RAPIER.init(), document.fonts.load('900 40px Vazirmatn', 'شو').catch(() => {})]);
-  view = createView($('view'), $('stage')); apply(); paintNow(); backdrop(); for (const id of ['play', 'withFriends']) $(id).disabled = false; $('loading').hidden = true; dressUp(); { const kept = read1('wara1code'); try { localStorage.removeItem('wara1code'); } catch {} const c = cleanCode(new URLSearchParams(location.search).get('code') || (Date.now() - kept[1] < 36e5 ? kept[0] : '') || ''); if (c.length === 5) { $('code').value = c; toFriends(); $('friendNews').textContent = 'Your friend invited you. Press Join.'; history.replaceState(null, '', location.pathname); } }
+  view = createView($('view'), $('stage')); apply(); paintNow(); backdrop(); for (const id of ['play', 'withFriends']) $(id).disabled = false; $('loading').hidden = true; dressUp(); TWO.forEach((n, i) => { $('name' + i).textContent = n; }); { const kept = read1('wara1code'); try { localStorage.removeItem('wara1code'); } catch {} const c = cleanCode(new URLSearchParams(location.search).get('code') || (Date.now() - kept[1] < 36e5 ? kept[0] : '') || ''); if (c.length === 5) { $('code').value = c; toFriends(); $('friendNews').textContent = 'Your friend invited you. Press Join.'; history.replaceState(null, '', location.pathname); } }
   window.wara = { take: id => take(jobOf(id)), go: (what, id, cargo) => { job = jobOf(id) ?? job; what === 'house' ? goHouse() : goTown(id ?? 'shop', cargo); }, get sim() { return sim; }, get town() { return town; }, get view() { return view; }, get phase() { return phase; }, get live() { return live; }, get now() { return now; }, get code() { return code; }, get friend() { return friend; }, get load() { return load; }, set callIn(v) { callWait = v; }, game, queue }; requestAnimationFrame(frame);
 } catch (e) { console.error(e); $('loading').textContent = 'The game could not start in this browser. Try Chrome on a computer.'; }
